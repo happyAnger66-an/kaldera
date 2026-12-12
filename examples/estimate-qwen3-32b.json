@@ -1,0 +1,15 @@
+{
+  "arch": {
+    "numLayers": 64,
+    "hiddenSize": 5120,
+    "numAttentionHeads": 64,
+    "numKVHeads": 8,
+    "headDim": 128,
+    "totalParams": 32800000000
+  },
+  "weightDType": "bf16",
+  "maxContextLen": 32768,
+  "concurrency": 32,
+  "tensorParallel": 4,
+  "gpuMemGiB": 80
+}

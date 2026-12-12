@@ -1,0 +1,23 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: kaldera-infer-online
+value: 100000
+preemptionPolicy: PreemptLowerPriority
+description: Online inference serving pods.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: kaldera-reserve
+value: 90000
+preemptionPolicy: PreemptLowerPriority
+description: Placeholder and weight-prewarm pods that hold resources until handover.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: kaldera-infer-batch
+value: 50000
+preemptionPolicy: PreemptLowerPriority
+description: Offline inference such as distillation and labeling.

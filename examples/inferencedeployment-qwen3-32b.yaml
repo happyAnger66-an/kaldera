@@ -1,0 +1,32 @@
+apiVersion: kaldera.io/v1alpha1
+kind: InferenceDeployment
+metadata:
+  name: qwen3-32b-chat
+  namespace: team-nlp
+spec:
+  model:
+    name: Qwen/Qwen3-32B
+    source:
+      uri: hf://Qwen/Qwen3-32B
+      cacheURI: pvc://model-cache/qwen3-32b
+    dtype: bf16
+  engine:
+    type: vllm
+    args: ["--enable-prefix-caching"]
+  serving:
+    maxContextLen: 32768
+    targetConcurrency: 32
+    mode: aggregated
+    replicas: { min: 1, max: 4 }
+  placement:
+    queue: infer-online
+    priorityClassName: kaldera-infer-online
+    gpuProducts: ["NVIDIA-H800"]
+    acquireMode: reserve
+    acquireTimeout: 30m
+  route:
+    enabled: true
+    rateLimit:
+      inputTokensPerUnit: 200000
+      outputTokensPerUnit: 50000
+      unit: minute
