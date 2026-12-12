@@ -6,12 +6,16 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"os"
+	"path"
+	"path/filepath"
 
 	"github.com/r-infra/kaldera/internal/planner"
 )
 
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
+	uiDir := flag.String("ui-dir", "ui/dist", "directory of the built UI (empty to disable)")
 	flag.Parse()
 
 	mux := http.NewServeMux()
@@ -19,6 +23,14 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("POST /api/v1/estimate", handleEstimate)
+	if *uiDir != "" {
+		if _, err := os.Stat(filepath.Join(*uiDir, "index.html")); err != nil {
+			log.Printf("UI disabled: %v", err)
+		} else {
+			mux.Handle("GET /", spaHandler(*uiDir))
+			log.Printf("serving UI from %s", *uiDir)
+		}
+	}
 
 	log.Printf("kaldera-server listening on %s", *addr)
 	log.Fatal(http.ListenAndServe(*addr, mux))
@@ -36,6 +48,23 @@ func handleEstimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, est)
+}
+
+// spaHandler serves static assets and falls back to index.html for client routes.
+func spaHandler(dir string) http.Handler {
+	fs := http.Dir(dir)
+	fileServer := http.FileServer(fs)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := path.Clean(r.URL.Path)
+		if p != "/" {
+			if f, err := fs.Open(p); err == nil {
+				_ = f.Close()
+				fileServer.ServeHTTP(w, r)
+				return
+			}
+		}
+		http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+	})
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
