@@ -11,6 +11,7 @@ import (
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/r-infra/kaldera/api/v1alpha1"
 	"github.com/r-infra/kaldera/internal/controller"
@@ -40,6 +41,9 @@ func main() {
 		LeaderElection:         leaderElect,
 		LeaderElectionID:       "kaldera-controller.kaldera.io",
 		HealthProbeBindAddress: probeAddr,
+		Metrics: metricsserver.Options{
+			BindAddress: metricsAddr,
+		},
 	})
 	if err != nil {
 		ctrl.Log.Error(err, "unable to start manager")
