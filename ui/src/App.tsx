@@ -6,6 +6,7 @@ import DeployWizardPage from './pages/DeployWizardPage';
 import DeploymentsPage from './pages/DeploymentsPage';
 import RoutesPage from './pages/RoutesPage';
 import QueuesPage from './pages/QueuesPage';
+import PlaygroundPage from './pages/PlaygroundPage';
 
 const { Header, Sider, Content } = Layout;
 
@@ -13,6 +14,7 @@ const items = [
   { key: '/overview', label: <Link to="/overview">资源总览</Link> },
   { key: '/catalog', label: <Link to="/catalog">模型目录</Link> },
   { key: '/deploy', label: <Link to="/deploy">部署向导</Link> },
+  { key: '/playground', label: <Link to="/playground">对话</Link> },
   { key: '/deployments', label: <Link to="/deployments">部署列表</Link> },
   { key: '/routes', label: <Link to="/routes">路由</Link> },
   { key: '/queues', label: <Link to="/queues">队列</Link> },
@@ -38,6 +40,7 @@ export default function App() {
             <Route path="/overview" element={<OverviewPage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/deploy" element={<DeployWizardPage />} />
+            <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/deployments" element={<DeploymentsPage />} />
             <Route path="/routes" element={<RoutesPage />} />
             <Route path="/queues" element={<QueuesPage />} />

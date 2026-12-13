@@ -13,13 +13,32 @@ import (
 	"github.com/r-infra/kaldera/api/v1alpha1"
 	"github.com/r-infra/kaldera/internal/deploy"
 	"github.com/r-infra/kaldera/internal/planner"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/yaml"
 )
 
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
 	uiDir := flag.String("ui-dir", "ui/dist", "directory of the built UI (empty to disable)")
+	routerURL := flag.String("router-url", "http://127.0.0.1:30093", "Kthena router base URL for the chat proxy")
+	kubeconfig := flag.String("kubeconfig", "", "path to kubeconfig for reading cluster model routes (optional)")
 	flag.Parse()
+
+	var dyn dynamic.Interface
+	if *kubeconfig != "" {
+		cfg, err := clientcmd.BuildConfigFromFlags("", *kubeconfig)
+		if err != nil {
+			log.Printf("kubeconfig: %v (model list falls back to static)", err)
+		} else if dc, err := dynamic.NewForConfig(cfg); err != nil {
+			log.Printf("dynamic client: %v (model list falls back to static)", err)
+		} else {
+			dyn = dc
+			log.Printf("reading model routes from cluster via %s", *kubeconfig)
+		}
+	}
+
+	chat := newChatProxy(*routerURL, dyn)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -28,6 +47,9 @@ func main() {
 	mux.HandleFunc("POST /api/v1/estimate", handleEstimate)
 	mux.HandleFunc("POST /api/v1/plan", handlePlan)
 	mux.HandleFunc("POST /api/v1/deployments/preview", handlePreview)
+	mux.HandleFunc("GET /chat", chatPageHandler)
+	mux.HandleFunc("GET /api/v1/chat/models", chat.modelsHandler)
+	mux.HandleFunc("POST /api/v1/chat/completions", chat.completionsHandler)
 	if *uiDir != "" {
 		if _, err := os.Stat(filepath.Join(*uiDir, "index.html")); err != nil {
 			log.Printf("UI disabled: %v", err)

@@ -159,7 +159,9 @@ func Render(d *v1alpha1.InferenceDeployment) (*Objects, error) {
 			"kind":       "ModelRoute",
 			"metadata":   meta(name, namespace),
 			"spec": map[string]any{
-				"modelName": d.Spec.Model.Name,
+				// The router matches on modelName; use the deployment name so the
+				// public alias is stable regardless of the backing HF model id.
+				"modelName": name,
 				"rules": []any{map[string]any{
 					"name": "default",
 					"targetModels": []any{map[string]any{

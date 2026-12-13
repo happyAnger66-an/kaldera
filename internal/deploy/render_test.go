@@ -90,7 +90,7 @@ func TestRenderModelServerAndRoute(t *testing.T) {
 		t.Fatalf("inferenceEngine = %v", srv["inferenceEngine"])
 	}
 	route := objs.ModelRoute["spec"].(map[string]any)
-	if route["modelName"] != "Qwen/Qwen3-0.6B" {
+	if route["modelName"] != "qwen3-0-6b" { // deployment name is the public alias
 		t.Fatalf("modelName = %v", route["modelName"])
 	}
 }
