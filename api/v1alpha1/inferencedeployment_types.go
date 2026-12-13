@@ -1,5 +1,3 @@
-// Package v1alpha1 contains the kaldera.io/v1alpha1 API types.
-// +groupName=kaldera.io
 package v1alpha1
 
 import (

@@ -1,0 +1,27 @@
+apiVersion: kaldera.io/v1alpha1
+kind: InferenceDeployment
+metadata:
+  name: qwen3-0-6b-direct
+  namespace: default
+spec:
+  model:
+    name: Qwen/Qwen3-0.6B
+    source:
+      uri: local:///data/kthena-lab/models/Qwen3-0.6B
+    dtype: bf16
+  engine:
+    type: vllm
+    args:
+      - --max-model-len=8192
+      - --gpu-memory-utilization=0.80
+      - --enforce-eager
+  serving:
+    maxContextLen: 8192
+    targetConcurrency: 8
+    mode: aggregated
+    replicas: { min: 1, max: 1 }
+  placement:
+    queue: default
+    acquireMode: direct
+  route:
+    enabled: true

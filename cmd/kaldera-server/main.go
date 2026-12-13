@@ -10,7 +10,10 @@ import (
 	"path"
 	"path/filepath"
 
+	"github.com/r-infra/kaldera/api/v1alpha1"
+	"github.com/r-infra/kaldera/internal/deploy"
 	"github.com/r-infra/kaldera/internal/planner"
+	"sigs.k8s.io/yaml"
 )
 
 func main() {
@@ -23,6 +26,8 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("POST /api/v1/estimate", handleEstimate)
+	mux.HandleFunc("POST /api/v1/plan", handlePlan)
+	mux.HandleFunc("POST /api/v1/deployments/preview", handlePreview)
 	if *uiDir != "" {
 		if _, err := os.Stat(filepath.Join(*uiDir, "index.html")); err != nil {
 			log.Printf("UI disabled: %v", err)
@@ -48,6 +53,51 @@ func handleEstimate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, est)
+}
+
+func handlePlan(w http.ResponseWriter, r *http.Request) {
+	var req planner.LayoutRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	layouts, err := planner.EnumerateLayouts(req)
+	if err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"layouts": layouts})
+}
+
+// handlePreview renders the Kthena objects an InferenceDeployment would produce,
+// without touching the cluster. Accepts an InferenceDeployment as JSON or YAML.
+func handlePreview(w http.ResponseWriter, r *http.Request) {
+	var d v1alpha1.InferenceDeployment
+	if err := json.NewDecoder(r.Body).Decode(&d); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	objs, err := deploy.Render(&d)
+	if err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+		return
+	}
+	out := map[string]any{
+		"modelServing": yamlDoc(objs.ModelServing),
+		"modelServer":  yamlDoc(objs.ModelServer),
+	}
+	if objs.ModelRoute != nil {
+		out["modelRoute"] = yamlDoc(objs.ModelRoute)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func yamlDoc(m map[string]any) string {
+	b, err := yaml.Marshal(m)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // spaHandler serves static assets and falls back to index.html for client routes.

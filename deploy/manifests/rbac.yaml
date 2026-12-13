@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kaldera-controller
+  namespace: kaldera-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kaldera-controller
+rules:
+  - apiGroups: ["kaldera.io"]
+    resources: ["inferencedeployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["kaldera.io"]
+    resources: ["inferencedeployments/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: ["workload.serving.volcano.sh"]
+    resources: ["modelservings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.serving.volcano.sh"]
+    resources: ["modelservers", "modelroutes"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["scheduling.volcano.sh"]
+    resources: ["queues", "podgroups"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes", "pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kaldera-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kaldera-controller
+subjects:
+  - kind: ServiceAccount
+    name: kaldera-controller
+    namespace: kaldera-system
