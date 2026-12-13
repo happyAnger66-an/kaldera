@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"log"
@@ -11,9 +12,11 @@ import (
 	"path/filepath"
 
 	"github.com/r-infra/kaldera/api/v1alpha1"
+	"github.com/r-infra/kaldera/internal/cluster"
 	"github.com/r-infra/kaldera/internal/deploy"
 	"github.com/r-infra/kaldera/internal/planner"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/yaml"
 )
@@ -26,16 +29,29 @@ func main() {
 	flag.Parse()
 
 	var dyn dynamic.Interface
+	var kube kubernetes.Interface
 	if *kubeconfig != "" {
 		cfg, err := clientcmd.BuildConfigFromFlags("", *kubeconfig)
 		if err != nil {
-			log.Printf("kubeconfig: %v (model list falls back to static)", err)
-		} else if dc, err := dynamic.NewForConfig(cfg); err != nil {
-			log.Printf("dynamic client: %v (model list falls back to static)", err)
+			log.Printf("kubeconfig: %v (cluster features disabled)", err)
 		} else {
-			dyn = dc
-			log.Printf("reading model routes from cluster via %s", *kubeconfig)
+			if dc, err := dynamic.NewForConfig(cfg); err == nil {
+				dyn = dc
+			}
+			if kc, err := kubernetes.NewForConfig(cfg); err == nil {
+				kube = kc
+			}
+			if dyn != nil && kube != nil {
+				log.Printf("connected to cluster via %s", *kubeconfig)
+			}
 		}
+	}
+
+	// Cluster snapshot for the overview page; runs only when connected.
+	var snap *cluster.Snapshotter
+	if kube != nil {
+		snap = cluster.NewSnapshotter(kube, dyn)
+		go snap.Run(context.Background())
 	}
 
 	chat := newChatProxy(*routerURL, dyn)
@@ -50,6 +66,21 @@ func main() {
 	mux.HandleFunc("GET /chat", chatPageHandler)
 	mux.HandleFunc("GET /api/v1/chat/models", chat.modelsHandler)
 	mux.HandleFunc("POST /api/v1/chat/completions", chat.completionsHandler)
+	mux.HandleFunc("GET /api/v1/cluster/snapshot", func(w http.ResponseWriter, _ *http.Request) {
+		if snap == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no cluster configured (start with --kubeconfig)"})
+			return
+		}
+		s, err := snap.Current()
+		if s == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "snapshot not ready"})
+			return
+		}
+		if err != nil {
+			log.Printf("snapshot refresh error: %v", err)
+		}
+		writeJSON(w, http.StatusOK, s)
+	})
 	if *uiDir != "" {
 		if _, err := os.Stat(filepath.Join(*uiDir, "index.html")); err != nil {
 			log.Printf("UI disabled: %v", err)

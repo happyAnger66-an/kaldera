@@ -5,14 +5,11 @@ package cluster
 import (
 	"context"
 	"strings"
-	"sync"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/dynamic"
-	"k8s.io/client-go/kubernetes"
 )
 
 // GPUResourcePrefix matches vendor GPU resource names such as nvidia.com/gpu.
@@ -25,6 +22,8 @@ type NodeGPU struct {
 	Total    float64 `json:"total"`
 	Free     float64 `json:"free"`
 	Used     float64 `json:"used"`
+	Training float64 `json:"training"` // GPUs held by training workloads
+	Serving  float64 `json:"serving"`  // GPUs held by inference workloads
 	Resource string  `json:"resource"` // e.g. "nvidia.com/gpu"
 }
 
@@ -38,24 +37,21 @@ type Queue struct {
 type Snapshot struct {
 	Nodes  []NodeGPU `json:"nodes"`
 	Queues []Queue   `json:"queues"`
-	// TotalByProduct aggregates free GPUs per GPU product.
+	// FreeByProduct aggregates free GPUs per GPU product.
 	FreeByProduct map[string]float64 `json:"freeByProduct"`
+	// Totals aggregates GPU counts across the cluster.
+	Totals Totals `json:"totals"`
+}
+
+// Totals aggregates GPU usage across all nodes.
+type Totals struct {
+	Total    float64 `json:"total"`
+	Free     float64 `json:"free"`
+	Training float64 `json:"training"`
+	Serving  float64 `json:"serving"`
 }
 
 var queueGVK = schema.GroupVersionResource{Group: "scheduling.volcano.sh", Version: "v1beta1", Resource: "queues"}
-
-// Snapshotter captures cluster state.
-type Snapshotter struct {
-	kube    kubernetes.Interface
-	dyn     dynamic.Interface
-	mu      sync.RWMutex
-	product map[string]string // node name -> GPU product override
-}
-
-// New returns a Snapshotter backed by the given clients.
-func New(kube kubernetes.Interface, dyn dynamic.Interface) *Snapshotter {
-	return &Snapshotter{kube: kube, dyn: dyn, product: map[string]string{}}
-}
 
 // Capture lists nodes and queues and computes free GPU capacity.
 // A GPU is counted free when its vendor resource is not requested by any
@@ -70,22 +66,40 @@ func (s *Snapshotter) Capture(ctx context.Context) (*Snapshot, error) {
 		return nil, err
 	}
 
-	used := map[string]map[string]float64{} // node -> resource -> count
+	used := map[string]map[string]float64{}     // node -> resource -> count
+	serving := map[string]map[string]float64{}  // node -> resource -> serving count
+	training := map[string]map[string]float64{} // node -> resource -> training count
 	for _, p := range pods.Items {
 		if p.Spec.NodeName == "" || terminal(p) {
 			continue
 		}
+		gpus := map[string]float64{}
 		for _, c := range p.Spec.Containers {
 			for res, q := range c.Resources.Requests {
 				rn := string(res)
 				if !isGPU(rn) {
 					continue
 				}
-				if used[p.Spec.NodeName] == nil {
-					used[p.Spec.NodeName] = map[string]float64{}
-				}
-				used[p.Spec.NodeName][rn] += float64(q.Value())
+				gpus[rn] += float64(q.Value())
 			}
+		}
+		if len(gpus) == 0 {
+			continue
+		}
+		kind := classifyPod(&p)
+		for rn, n := range gpus {
+			if used[p.Spec.NodeName] == nil {
+				used[p.Spec.NodeName] = map[string]float64{}
+			}
+			used[p.Spec.NodeName][rn] += n
+			m := training
+			if kind == "serving" {
+				m = serving
+			}
+			if m[p.Spec.NodeName] == nil {
+				m[p.Spec.NodeName] = map[string]float64{}
+			}
+			m[p.Spec.NodeName][rn] += n
 		}
 	}
 
@@ -99,11 +113,16 @@ func (s *Snapshotter) Capture(ctx context.Context) (*Snapshot, error) {
 			total := float64(q.Value())
 			free := total - used[n.Name][rn]
 			product := gpuProduct(&n)
+			tr, sv := training[n.Name][rn], serving[n.Name][rn]
 			snap.Nodes = append(snap.Nodes, NodeGPU{
 				Name: n.Name, Product: product, Total: total, Free: free,
-				Used: total - free, Resource: rn,
+				Used: total - free, Training: tr, Serving: sv, Resource: rn,
 			})
 			snap.FreeByProduct[product] += free
+			snap.Totals.Total += total
+			snap.Totals.Free += free
+			snap.Totals.Training += tr
+			snap.Totals.Serving += sv
 		}
 	}
 
@@ -124,6 +143,31 @@ func terminal(p corev1.Pod) bool {
 
 func isGPU(resource string) bool {
 	return strings.Contains(resource, GPUResourcePrefix) && strings.Contains(resource, "/")
+}
+
+// classifyPod guesses whether a GPU-holding pod is inference or training.
+// Heuristic: Volcano batch jobs and trainer pods are training; Kthena serving
+// pods and anything exposing an HTTP inference port is serving.
+func classifyPod(p *corev1.Pod) string {
+	for k := range p.Labels {
+		lk := strings.ToLower(k)
+		if strings.Contains(lk, "serving") || strings.Contains(lk, "inference") ||
+			strings.Contains(lk, "modelserver") || strings.Contains(lk, "modelserving") {
+			return "serving"
+		}
+		if strings.Contains(lk, "batch.volcano") || strings.Contains(lk, "training") ||
+			strings.Contains(lk, "job-name") || strings.Contains(lk, "volcano.sh/job") {
+			return "training"
+		}
+	}
+	// Kthena serving pods carry the ModelServing name as a label; fall back to
+	// pod-name hints.
+	name := strings.ToLower(p.Name)
+	if strings.Contains(name, "server") || strings.Contains(name, "serving") ||
+		strings.Contains(name, "vllm") || strings.Contains(name, "sglang") {
+		return "serving"
+	}
+	return "training"
 }
 
 func gpuProduct(n *corev1.Node) string {

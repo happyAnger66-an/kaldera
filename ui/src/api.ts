@@ -45,3 +45,35 @@ export async function estimate(req: EstimateRequest): Promise<Estimate> {
   }
   return (await resp.json()) as Estimate;
 }
+
+export interface NodeGPU {
+  name: string;
+  product: string;
+  total: number;
+  free: number;
+  used: number;
+  training: number;
+  serving: number;
+  resource: string;
+}
+
+export interface Queue {
+  name: string;
+  weight: number;
+}
+
+export interface ClusterSnapshot {
+  nodes: NodeGPU[];
+  queues: Queue[];
+  freeByProduct: Record<string, number>;
+  totals: { total: number; free: number; training: number; serving: number };
+}
+
+export async function clusterSnapshot(): Promise<ClusterSnapshot> {
+  const resp = await fetch('/api/v1/cluster/snapshot');
+  if (!resp.ok) {
+    const body = await resp.text();
+    throw new Error(`snapshot failed: ${resp.status} ${body}`);
+  }
+  return (await resp.json()) as ClusterSnapshot;
+}
