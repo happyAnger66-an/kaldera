@@ -21,6 +21,9 @@ export default function CatalogPage() {
   }, []);
   const list = MODELS.filter((m) => m.name.toLowerCase().includes(kw.toLowerCase()));
 
+  const formatSize = (n: number) => (n >= 1e9 ? `${n / 1e9}B` : n >= 1e6 ? `${n / 1e6}M` : '');
+  const formatK = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
+
   return (
     <div>
       <Input.Search
@@ -42,15 +45,26 @@ export default function CatalogPage() {
                   styles={{ body: { padding: 0 } }}
                   style={{ overflow: 'hidden', height: '100%' }}
                 >
-                  <div style={{ height: 84, background: GRADIENTS[i % GRADIENTS.length], position: 'relative', display: 'flex', alignItems: 'flex-end', padding: '12px 16px' }}>
-                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,transparent,rgba(2,6,23,0.35))' }} />
-                    <span style={{ position: 'relative', color: '#fff', fontWeight: 700, fontSize: 15, textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>{m.name}</span>
+                  <div style={{ height: 88, background: GRADIENTS[i % GRADIENTS.length], position: 'relative', display: 'flex', alignItems: 'flex-end', padding: '12px 16px' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,transparent,rgba(2,6,23,0.4))' }} />
+                    <div style={{ position: 'relative', zIndex: 1 }}>
+                      <div style={{ color: '#fff', fontWeight: 700, fontSize: 15, textShadow: '0 1px 4px rgba(0,0,0,0.3)', marginBottom: 4 }}>{m.name}</div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <Tag color="geekblue" style={{ margin: 0, background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.25)', color: '#fff' }}>
+                          {m.topology === 'MoE' && '⚙️ '}{m.topology}
+                        </Tag>
+                        <Tag color="purple" style={{ margin: 0, background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.25)', color: '#fff' }}>
+                          {m.attention}
+                        </Tag>
+                      </div>
+                    </div>
                   </div>
                   <div style={{ padding: '14px 16px' }}>
-                    <div style={{ marginBottom: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <Tag color="geekblue" style={{ margin: 0 }}>{m.paramsB}B</Tag>
-                      <Tag style={{ margin: 0 }}>{m.engine}</Tag>
-                      <Tag color="purple" style={{ margin: 0 }}>{m.arch.kvLoraRank ? 'MLA' : 'GQA'}</Tag>
+                    <div style={{ marginBottom: 10, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <Tag style={{ margin: 0 }}>{formatSize(m.arch.totalParams)}</Tag>
+                      {m.hiddenSize && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>d={formatSize(m.hiddenSize)}</Tag>}
+                      {m.arch.numLayers && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>{m.arch.numLayers}L</Tag>}
+                      {m.contextLen && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>ctx={formatK(m.contextLen)}</Tag>}
                     </div>
                     <p style={{ color: 'var(--kd-dim)', minHeight: 44, fontSize: 13, margin: 0 }}>{m.desc}</p>
                     <Button

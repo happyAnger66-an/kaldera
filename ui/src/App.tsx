@@ -23,16 +23,22 @@ import PlaygroundPage from './pages/PlaygroundPage';
 
 const { Header, Sider, Content } = Layout;
 
+// 侧边栏分组：对话独立为一级入口（对齐 gpustack 的 Playground），
+// 模型相关的目录 / 部署向导 / 部署 / 路由归入「模型服务」，
+// 资源总览与队列归入「资源」，监控独立。
+const topLevel = [
+  { key: '/playground', label: <Link to="/playground">对话</Link>, icon: <CommentOutlined /> },
+];
+
 const groups = [
   {
-    key: 'models',
-    label: '模型',
+    key: 'serving',
+    label: '模型服务',
     children: [
       { key: '/catalog', label: <Link to="/catalog">模型目录</Link>, icon: <AppstoreOutlined /> },
       { key: '/deploy', label: <Link to="/deploy">部署向导</Link>, icon: <RocketOutlined /> },
       { key: '/deployments', label: <Link to="/deployments">部署</Link>, icon: <DeploymentUnitOutlined /> },
       { key: '/routes', label: <Link to="/routes">路由</Link>, icon: <SendOutlined /> },
-      { key: '/playground', label: <Link to="/playground">对话</Link>, icon: <CommentOutlined /> },
     ],
   },
   {
@@ -50,7 +56,7 @@ const groups = [
   },
 ];
 
-const allItems = groups.flatMap((g) => g.children);
+const allItems = [...topLevel, ...groups.flatMap((g) => g.children)];
 
 function Shell() {
   const location = useLocation();
@@ -97,7 +103,7 @@ function Shell() {
             theme={dark ? 'dark' : 'light'}
             selectedKeys={[selected]}
             defaultOpenKeys={groups.map((g) => g.key)}
-            items={groups}
+            items={[...topLevel, ...groups]}
             style={{ background: 'transparent', border: 'none', padding: '8px 10px' }}
           />
         </Sider>
