@@ -1,39 +1,71 @@
-import { Button, Card, Col, Input, Row, Tag } from 'antd';
-import { useState } from 'react';
+import { Button, Card, Col, Input, Row, Skeleton, Tag } from 'antd';
+import { RocketOutlined } from '@ant-design/icons';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MODELS } from '../catalog';
 
+const GRADIENTS = [
+  'linear-gradient(135deg,#6366f1,#38bdf8)',
+  'linear-gradient(135deg,#8b5cf6,#ec4899)',
+  'linear-gradient(135deg,#0ea5e9,#34d399)',
+  'linear-gradient(135deg,#f59e0b,#f43f5e)',
+];
+
 export default function CatalogPage() {
   const [kw, setKw] = useState('');
+  const [loading, setLoading] = useState(true);
   const nav = useNavigate();
+  useEffect(() => {
+    const t = setTimeout(() => setLoading(false), 350);
+    return () => clearTimeout(t);
+  }, []);
   const list = MODELS.filter((m) => m.name.toLowerCase().includes(kw.toLowerCase()));
+
   return (
     <div>
       <Input.Search
         placeholder="搜索模型"
-        style={{ maxWidth: 360, marginBottom: 16 }}
+        allowClear
+        style={{ maxWidth: 380, marginBottom: 20 }}
         onChange={(e) => setKw(e.target.value)}
       />
-      <Row gutter={[16, 16]}>
-        {list.map((m) => (
-          <Col span={8} key={m.id}>
-            <Card
-              title={m.name}
-              actions={[
-                <Button type="link" key="deploy" onClick={() => nav(`/deploy?model=${m.id}`)}>
-                  部署
-                </Button>,
-              ]}
-            >
-              <p>
-                <Tag color="blue">{m.paramsB}B</Tag>
-                <Tag>{m.engine}</Tag>
-                <Tag color="purple">{m.arch.kvLoraRank ? 'MLA' : 'GQA'}</Tag>
-              </p>
-              <p style={{ color: '#5d6678', minHeight: 44 }}>{m.desc}</p>
-            </Card>
-          </Col>
-        ))}
+      <Row gutter={[18, 18]}>
+        {loading
+          ? [0, 1, 2].map((i) => (
+              <Col xs={24} sm={12} lg={8} key={i}>
+                <Card><Skeleton active paragraph={{ rows: 2 }} /></Card>
+              </Col>
+            ))
+          : list.map((m, i) => (
+              <Col xs={24} sm={12} lg={8} key={m.id}>
+                <Card
+                  styles={{ body: { padding: 0 } }}
+                  style={{ overflow: 'hidden', height: '100%' }}
+                >
+                  <div style={{ height: 84, background: GRADIENTS[i % GRADIENTS.length], position: 'relative', display: 'flex', alignItems: 'flex-end', padding: '12px 16px' }}>
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,transparent,rgba(2,6,23,0.35))' }} />
+                    <span style={{ position: 'relative', color: '#fff', fontWeight: 700, fontSize: 15, textShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>{m.name}</span>
+                  </div>
+                  <div style={{ padding: '14px 16px' }}>
+                    <div style={{ marginBottom: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <Tag color="geekblue" style={{ margin: 0 }}>{m.paramsB}B</Tag>
+                      <Tag style={{ margin: 0 }}>{m.engine}</Tag>
+                      <Tag color="purple" style={{ margin: 0 }}>{m.arch.kvLoraRank ? 'MLA' : 'GQA'}</Tag>
+                    </div>
+                    <p style={{ color: 'var(--kd-dim)', minHeight: 44, fontSize: 13, margin: 0 }}>{m.desc}</p>
+                    <Button
+                      type="primary"
+                      icon={<RocketOutlined />}
+                      block
+                      style={{ marginTop: 14, background: 'linear-gradient(135deg,#6366f1,#38bdf8)', border: 'none', fontWeight: 600 }}
+                      onClick={() => nav(`/deploy?model=${m.id}`)}
+                    >
+                      部署
+                    </Button>
+                  </div>
+                </Card>
+              </Col>
+            ))}
       </Row>
     </div>
   );

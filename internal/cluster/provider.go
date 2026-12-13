@@ -17,9 +17,10 @@ type Snapshotter struct {
 	dyn      dynamic.Interface
 	interval time.Duration
 
-	mu   sync.RWMutex
-	snap *Snapshot
-	err  error
+	mu      sync.RWMutex
+	snap    *Snapshot
+	err     error
+	history []Sample
 }
 
 // NewSnapshotter returns a Snapshotter backed by the given clients. dyn may be
@@ -56,9 +57,25 @@ func (s *Snapshotter) refresh(ctx context.Context) {
 		s.err = err
 		return
 	}
+	// Append a utilization sample, keeping the last hour at the poll interval.
+	var usedPct float64
+	if snap.Totals.Total > 0 {
+		usedPct = (snap.Totals.Training + snap.Totals.Serving) / snap.Totals.Total * 100
+	}
+	s.history = append(s.history, Sample{T: time.Now().Unix(), UsedPct: round1(usedPct)})
+	maxSamples := int(3600 / s.interval.Seconds())
+	if maxSamples < 2 {
+		maxSamples = 2
+	}
+	if len(s.history) > maxSamples {
+		s.history = s.history[len(s.history)-maxSamples:]
+	}
+	snap.History = append([]Sample(nil), s.history...)
 	s.snap = snap
 	s.err = nil
 }
+
+func round1(f float64) float64 { return float64(int(f*10+0.5)) / 10 }
 
 // Current returns the latest snapshot and any error from the last refresh.
 func (s *Snapshotter) Current() (*Snapshot, error) {

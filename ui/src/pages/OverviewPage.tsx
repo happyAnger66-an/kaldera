@@ -26,6 +26,30 @@ function AnimatedNumber({ value }: { value: number }) {
   return <span>{display}</span>;
 }
 
+// Sparkline renders the recent GPU utilization history as a smooth SVG area chart.
+function Sparkline({ data }: { data: { t: number; usedPct: number }[] }) {
+  if (data.length < 2) {
+    return <div style={{ height: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--kd-faint)', fontSize: 12 }}>收集数据中…</div>;
+  }
+  const W = 100, H = 34;
+  const max = 100;
+  const pts = data.map((d, i) => [ (i / (data.length - 1)) * W, H - (d.usedPct / max) * H ] as const);
+  const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${W},${H} L0,${H} Z`;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: '100%', height: 90, display: 'block' }}>
+      <defs>
+        <linearGradient id="kdg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#kdg)" />
+      <path d={line} fill="none" stroke="#6366f1" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 function StatCard({ title, value, suffix, gradient, glow }: { title: string; value: number; suffix?: string; gradient: string; glow: string }) {
   return (
     <Card style={{ overflow: 'hidden', position: 'relative' }} styles={{ body: { padding: 20 } }}>
@@ -96,6 +120,10 @@ export default function OverviewPage() {
               <span><i style={{ color: '#fb923c' }}>●</i> 训练 {totals.training}</span>
               <span><i style={{ color: '#38bdf8' }}>●</i> 推理 {totals.serving}</span>
               <span><i style={{ color: '#34d399' }}>●</i> 空闲 {totals.free}</span>
+            </div>
+            <div style={{ width: '100%', marginTop: 18, borderTop: '1px solid var(--kd-divider)', paddingTop: 10 }}>
+              <div style={{ fontSize: 12, color: 'var(--kd-faint)', marginBottom: 4 }}>最近 1 小时利用率</div>
+              <Sparkline data={snap.history || []} />
             </div>
           </Card>
         </Col>

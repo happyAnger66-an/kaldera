@@ -1,4 +1,4 @@
-import { Layout, Menu, Tag, ConfigProvider, theme } from 'antd';
+import { Layout, Menu, Tag } from 'antd';
 import {
   AppstoreOutlined,
   BarChartOutlined,
@@ -6,10 +6,13 @@ import {
   CommentOutlined,
   DatabaseOutlined,
   DeploymentUnitOutlined,
+  MoonOutlined,
   RocketOutlined,
   SendOutlined,
+  SunOutlined,
 } from '@ant-design/icons';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ThemeProvider, useTheme } from './theme';
 import OverviewPage from './pages/OverviewPage';
 import CatalogPage from './pages/CatalogPage';
 import DeployWizardPage from './pages/DeployWizardPage';
@@ -49,78 +52,77 @@ const groups = [
 
 const allItems = groups.flatMap((g) => g.children);
 
-export default function App() {
+function Shell() {
   const location = useLocation();
+  const { mode, toggle } = useTheme();
   const selected = allItems.find((i) => location.pathname.startsWith(i.key))?.key ?? '/overview';
+  const dark = mode === 'dark';
+
   return (
-    <ConfigProvider
-      theme={{
-        algorithm: theme.darkAlgorithm,
-        token: {
-          colorPrimary: '#6366f1',
-          colorInfo: '#38bdf8',
-          colorBgBase: '#0a0e1a',
-          colorBgContainer: '#111827',
-          colorBgElevated: '#1a2236',
-          colorBorder: 'rgba(255,255,255,0.08)',
-          colorBorderSecondary: 'rgba(255,255,255,0.05)',
-          borderRadius: 12,
-          fontFamily: "'Inter',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif",
-        },
-      }}
-    >
-      <Layout style={{ minHeight: '100vh', background: 'radial-gradient(1200px 600px at 80% -10%, rgba(99,102,241,0.15), transparent), radial-gradient(900px 500px at 10% 110%, rgba(56,189,248,0.10), transparent), #0a0e1a' }}>
-        <Header style={{
-          display: 'flex', alignItems: 'center', gap: 14, height: 60, paddingInline: 22,
-          background: 'rgba(17,24,39,0.6)', backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid rgba(255,255,255,0.07)', position: 'sticky', top: 0, zIndex: 20,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              width: 30, height: 30, borderRadius: 9,
-              background: 'linear-gradient(135deg,#6366f1,#38bdf8)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontWeight: 800, color: '#fff', fontSize: 15, boxShadow: '0 0 18px rgba(99,102,241,0.55)',
-            }}>K</div>
-            <span style={{ color: '#f1f5f9', fontWeight: 700, fontSize: 17, letterSpacing: 0.3 }}>Kaldera</span>
-            <span style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>训推一体推理编排</span>
-          </div>
+    <Layout style={{ minHeight: '100vh', background: 'var(--kd-bg)' }}>
+      <Header style={{
+        display: 'flex', alignItems: 'center', gap: 14, height: 60, paddingInline: 22,
+        background: 'var(--kd-header-bg)', backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid var(--kd-divider)', position: 'sticky', top: 0, zIndex: 20,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{
+            width: 30, height: 30, borderRadius: 9,
+            background: 'linear-gradient(135deg,#6366f1,#38bdf8)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontWeight: 800, color: '#fff', fontSize: 15, boxShadow: '0 0 18px rgba(99,102,241,0.55)',
+          }}>K</div>
+          <span style={{ color: 'var(--kd-text)', fontWeight: 700, fontSize: 17, letterSpacing: 0.3 }}>Kaldera</span>
+          <span style={{ color: 'var(--kd-faint)', fontSize: 12, marginTop: 2 }}>训推一体推理编排</span>
+        </div>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
           <Tag style={{
-            marginLeft: 'auto', borderRadius: 999, padding: '2px 12px', fontSize: 12,
-            background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.35)', color: '#7dd3fc',
+            margin: 0, borderRadius: 999, padding: '2px 12px', fontSize: 12,
+            background: 'var(--kd-tag-live-bg)', border: '1px solid var(--kd-tag-live-border)', color: 'var(--kd-tag-live-text)',
           }}>
             <span className="kd-dot" /> 集群已连接 · 实时
           </Tag>
-        </Header>
-        <Layout>
-          <Sider width={216} theme="dark" style={{
-            background: 'rgba(13,18,32,0.7)', backdropFilter: 'blur(10px)',
-            borderRight: '1px solid rgba(255,255,255,0.06)',
-          }}>
-            <Menu
-              mode="inline"
-              theme="dark"
-              selectedKeys={[selected]}
-              defaultOpenKeys={groups.map((g) => g.key)}
-              items={groups}
-              style={{ background: 'transparent', border: 'none', padding: '8px 10px' }}
-            />
-          </Sider>
-          <Content className="kd-content" style={{ padding: 26, overflow: 'auto' }}>
-            <Routes>
-              <Route path="/" element={<Navigate to="/overview" replace />} />
-              <Route path="/overview" element={<OverviewPage />} />
-              <Route path="/catalog" element={<CatalogPage />} />
-              <Route path="/deploy" element={<DeployWizardPage />} />
-              <Route path="/deployments" element={<DeploymentsPage />} />
-              <Route path="/routes" element={<RoutesPage />} />
-              <Route path="/queues" element={<QueuesPage />} />
-              <Route path="/playground" element={<PlaygroundPage />} />
-              <Route path="/monitoring" element={<OverviewPage />} />
-            </Routes>
-          </Content>
-        </Layout>
+          <button className="kd-theme-toggle" onClick={toggle} title={dark ? '切换到浅色' : '切换到深色'}>
+            {dark ? <SunOutlined /> : <MoonOutlined />}
+          </button>
+        </div>
+      </Header>
+      <Layout>
+        <Sider width={216} theme={dark ? 'dark' : 'light'} style={{
+          background: 'var(--kd-sider-bg)', backdropFilter: 'blur(10px)',
+          borderRight: '1px solid var(--kd-divider)',
+        }}>
+          <Menu
+            mode="inline"
+            theme={dark ? 'dark' : 'light'}
+            selectedKeys={[selected]}
+            defaultOpenKeys={groups.map((g) => g.key)}
+            items={groups}
+            style={{ background: 'transparent', border: 'none', padding: '8px 10px' }}
+          />
+        </Sider>
+        <Content className="kd-content" style={{ padding: 26, overflow: 'auto' }}>
+          <Routes>
+            <Route path="/" element={<Navigate to="/overview" replace />} />
+            <Route path="/overview" element={<OverviewPage />} />
+            <Route path="/catalog" element={<CatalogPage />} />
+            <Route path="/deploy" element={<DeployWizardPage />} />
+            <Route path="/deployments" element={<DeploymentsPage />} />
+            <Route path="/routes" element={<RoutesPage />} />
+            <Route path="/queues" element={<QueuesPage />} />
+            <Route path="/playground" element={<PlaygroundPage />} />
+            <Route path="/monitoring" element={<OverviewPage />} />
+          </Routes>
+        </Content>
       </Layout>
-    </ConfigProvider>
+    </Layout>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <Shell />
+    </ThemeProvider>
   );
 }

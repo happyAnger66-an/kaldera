@@ -56,6 +56,12 @@ func main() {
 
 	chat := newChatProxy(*routerURL, dyn)
 
+	// Live InferenceDeployment list for the deployments page.
+	var deployments *deploymentsHandler
+	if dyn != nil {
+		deployments = &deploymentsHandler{dyn: dyn}
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -66,6 +72,13 @@ func main() {
 	mux.HandleFunc("GET /chat", chatPageHandler)
 	mux.HandleFunc("GET /api/v1/chat/models", chat.modelsHandler)
 	mux.HandleFunc("POST /api/v1/chat/completions", chat.completionsHandler)
+	mux.HandleFunc("GET /api/v1/deployments", func(w http.ResponseWriter, _ *http.Request) {
+		if deployments == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no cluster configured"})
+			return
+		}
+		deployments.list(w)
+	})
 	mux.HandleFunc("GET /api/v1/cluster/snapshot", func(w http.ResponseWriter, _ *http.Request) {
 		if snap == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no cluster configured (start with --kubeconfig)"})

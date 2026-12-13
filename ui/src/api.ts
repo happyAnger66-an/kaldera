@@ -67,6 +67,7 @@ export interface ClusterSnapshot {
   queues: Queue[];
   freeByProduct: Record<string, number>;
   totals: { total: number; free: number; training: number; serving: number };
+  history?: { t: number; usedPct: number }[];
 }
 
 export async function clusterSnapshot(): Promise<ClusterSnapshot> {
@@ -76,4 +77,26 @@ export async function clusterSnapshot(): Promise<ClusterSnapshot> {
     throw new Error(`snapshot failed: ${resp.status} ${body}`);
   }
   return (await resp.json()) as ClusterSnapshot;
+}
+
+export interface DeploymentSummary {
+  name: string;
+  namespace: string;
+  model: string;
+  engine: string;
+  phase: string;
+  ready: number;
+  desired: number;
+  endpoint?: string;
+  age: string;
+}
+
+export async function listDeployments(): Promise<DeploymentSummary[]> {
+  const resp = await fetch('/api/v1/deployments');
+  if (!resp.ok) {
+    const body = await resp.text();
+    throw new Error(`deployments failed: ${resp.status} ${body}`);
+  }
+  const d = (await resp.json()) as { deployments: DeploymentSummary[] };
+  return d.deployments || [];
 }

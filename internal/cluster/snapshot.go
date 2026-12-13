@@ -41,6 +41,14 @@ type Snapshot struct {
 	FreeByProduct map[string]float64 `json:"freeByProduct"`
 	// Totals aggregates GPU counts across the cluster.
 	Totals Totals `json:"totals"`
+	// History is the recent utilization time series (oldest first), for sparklines.
+	History []Sample `json:"history,omitempty"`
+}
+
+// Sample is one point of GPU utilization history.
+type Sample struct {
+	T       int64   `json:"t"` // unix seconds
+	UsedPct float64 `json:"usedPct"`
 }
 
 // Totals aggregates GPU usage across all nodes.
