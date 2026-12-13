@@ -7,7 +7,6 @@ import {
   DatabaseOutlined,
   DeploymentUnitOutlined,
   MoonOutlined,
-  RocketOutlined,
   SendOutlined,
   SunOutlined,
 } from '@ant-design/icons';
@@ -35,8 +34,7 @@ const groups = [
     key: 'serving',
     label: '模型服务',
     children: [
-      { key: '/catalog', label: <Link to="/catalog">模型目录</Link>, icon: <AppstoreOutlined /> },
-      { key: '/deploy', label: <Link to="/deploy">部署向导</Link>, icon: <RocketOutlined /> },
+      { key: '/catalog', label: <Link to="/catalog">模型库</Link>, icon: <AppstoreOutlined /> },
       { key: '/deployments', label: <Link to="/deployments">部署</Link>, icon: <DeploymentUnitOutlined /> },
       { key: '/routes', label: <Link to="/routes">路由</Link>, icon: <SendOutlined /> },
     ],
