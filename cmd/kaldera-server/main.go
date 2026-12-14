@@ -24,6 +24,7 @@ import (
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
 	uiDir := flag.String("ui-dir", "ui/dist", "directory of the built UI (empty to disable)")
+	docsDir := flag.String("docs-dir", "docs", "directory of docs (architecture.html etc), empty to disable")
 	routerURL := flag.String("router-url", "http://127.0.0.1:30093", "Kthena router base URL for the chat proxy")
 	kubeconfig := flag.String("kubeconfig", "", "path to kubeconfig for reading cluster model routes (optional)")
 	flag.Parse()
@@ -79,6 +80,9 @@ func main() {
 		}
 		deployments.list(w)
 	})
+	if *docsDir != "" {
+		mux.Handle("GET /docs/", http.StripPrefix("/docs/", http.FileServer(http.Dir(*docsDir))))
+	}
 	mux.HandleFunc("GET /api/v1/cluster/snapshot", func(w http.ResponseWriter, _ *http.Request) {
 		if snap == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no cluster configured (start with --kubeconfig)"})

@@ -19,6 +19,7 @@ import DeploymentsPage from './pages/DeploymentsPage';
 import RoutesPage from './pages/RoutesPage';
 import QueuesPage from './pages/QueuesPage';
 import PlaygroundPage from './pages/PlaygroundPage';
+import ArchitecturePage from './pages/ArchitecturePage';
 
 const { Header, Sider, Content } = Layout;
 
@@ -50,7 +51,10 @@ const groups = [
   {
     key: 'monitor',
     label: '监控',
-    children: [{ key: '/monitoring', label: <Link to="/monitoring">监控</Link>, icon: <BarChartOutlined /> }],
+    children: [
+      { key: '/monitoring', label: <Link to="/monitoring">监控</Link>, icon: <BarChartOutlined /> },
+      { key: '/architecture', label: <Link to="/architecture">架构</Link>, icon: <BarChartOutlined /> },
+    ],
   },
 ];
 
@@ -116,6 +120,7 @@ function Shell() {
             <Route path="/queues" element={<QueuesPage />} />
             <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/monitoring" element={<OverviewPage />} />
+            <Route path="/architecture" element={<ArchitecturePage />} />
           </Routes>
         </Content>
       </Layout>

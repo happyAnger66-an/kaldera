@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaldera 架构解析 — Volcano + Kthena + 训推一体</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --card: #1a2236;
+    --border: rgba(255,255,255,0.08);
+    --text: #e6ebf5;
+    --dim: #94a3b8;
+    --faint: #64748b;
+    --accent: #6366f1;
+    --accent2: #38bdf8;
+    --success: #34d399;
+    --warn: #fb923c;
+    --shadow: 0 12px 34px rgba(2,6,23,0.6);
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fb;
+    --panel: #ffffff;
+    --card: #ffffff;
+    --border: rgba(15,23,42,0.08);
+    --text: #1e293b;
+    --dim: #64748b;
+    --faint: #94a3b8;
+    --shadow: 0 12px 30px rgba(15,23,42,0.12);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    line-height: 1.7;
+  }
+  .container { max-width: 1080px; margin: 0 auto; padding: 32px 24px 80px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #fff; font-size: 18px;
+    box-shadow: 0 0 20px rgba(99,102,241,0.5);
+  }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.5px; }
+  .subtitle { color: var(--dim); font-size: 14px; margin-top: 4px; }
+  .theme-toggle {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border);
+    background: transparent; color: var(--dim); font-size: 18px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .theme-toggle:hover { color: var(--accent); border-color: var(--accent); transform: rotate(15deg); }
+  h2 {
+    font-size: 22px; margin: 48px 0 20px; padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent); display: inline-block;
+  }
+  h3 { font-size: 17px; margin: 32px 0 14px; color: var(--text); }
+  p { margin: 12px 0; color: var(--dim); }
+  strong { color: var(--text); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; margin: 20px 0; box-shadow: var(--shadow);
+  }
+  .mermaid {
+    display: flex; justify-content: center; margin: 24px 0;
+    padding: 24px; background: var(--panel); border-radius: 12px;
+    border: 1px solid var(--border); overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--text); font-weight: 600; background: rgba(99,102,241,0.06); }
+  td { color: var(--dim); }
+  tr:hover td { background: rgba(99,102,241,0.04); }
+  .tag {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+    font-weight: 600; margin-right: 6px;
+  }
+  .tag-volcano { background: rgba(99,102,241,0.15); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.3); }
+  .tag-kthena { background: rgba(56,189,248,0.15); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); }
+  .tag-kaldera { background: rgba(52,211,153,0.15); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.3); }
+  .tag-user { background: rgba(251,146,60,0.15); color: #fdba74; border: 1px solid rgba(251,146,60,0.3); }
+  .highlight { color: var(--accent2); font-weight: 600; }
+  .note {
+    background: rgba(99,102,241,0.08); border-left: 3px solid var(--accent);
+    padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 20px 0; font-size: 14px;
+  }
+  .note strong { color: var(--accent); }
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--faint); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="logo">
+        <div class="logo-icon">K</div>
+        <div>
+          <h1>Kaldera 架构解析</h1>
+          <div class="subtitle">训推一体推理编排 · Volcano + Kthena</div>
+        </div>
+      </div>
+    </div>
+    <button class="theme-toggle" id="themeBtn" title="切换主题">🌙</button>
+  </header>
+
+  <h2>1. 一句话定位</h2>
+  <div class="card">
+    <p style="font-size: 16px; color: var(--text);">
+      <strong>Volcano 是通用批处理/AI 调度器（管"怎么把 Pod 放到节点上")，Kthena 是推理服务编排层（管"怎么把模型跑起来、暴露成服务")。Kthena 不自己调度 Pod，它把调度工作委托给 Volcano。Kaldera 是面向用户的"评估 → 申请 → 部署"编排层，底下生成 Kthena CRD。</strong>
+    </p>
+    <p style="margin-top: 12px;">
+      <span class="tag tag-volcano">Volcano</span> 底盘：Gang 调度、队列配额、抢占、拓扑感知
+      <span class="tag tag-kthena">Kthena</span> 车身：模型服务生命周期、推理路由、灰度限流
+      <span class="tag tag-kaldera">Kaldera</span> 方向盘：模型目录、显存评估、一键部署
+    </p>
+  </div>
+
+  <h2>2. 分层架构图</h2>
+  <div class="card">
+    <p>从用户请求到 GPU 执行，系统分为五层。每层只与相邻层交互，职责清晰。</p>
+    <div class="mermaid">
+graph TD
+    subgraph User["👤 用户层"]
+        U[算法工程师 / 业务方]
+    end
+
+    subgraph Kaldera["🎯 Kaldera 控制面 · 训推一体编排"]
+        UI[Web UI<br>模型库 / 资源总览 / 对话]
+        Server[kaldera-server<br>REST API :8080]
+        Controller[kaldera-controller<br>InferenceDeployment Reconciler]
+        Planner[Planner<br>显存估算 / TP-PP 枚举 / 容量评估]
+        Catalog[模型目录<br>config.json 解析]
+    end
+
+    subgraph K8sAPI["☸️ Kubernetes 控制面"]
+        APIServer[kube-apiserver<br>CRD / etcd]
+    end
+
+    subgraph Orchestration["🧠 推理编排与调度层"]
+        KthenaCtrl[Kthena Controller<br>ModelServing → Pod 模板<br>ModelServer → 服务注册<br>ModelRoute → 路由规则]
+        KthenaRouter[Kthena Router<br>modelName 路由 / 限流 / 鉴权]
+        VolcanoSched[Volcano Scheduler<br>Gang 调度 / 队列 / 抢占 / 拓扑]
+        VolcanoCtrl[Volcano Controllers<br>PodGroup / Queue 管理]
+    end
+
+    subgraph DataPlane["🖥️ GPU 数据面"]
+        Kubelet[kubelet + containerd]
+        DevicePlugin[nvidia-device-plugin<br>上报 nvidia.com/gpu]
+        subgraph Pods["推理 Pods"]
+            VLLM1[vLLM Pod<br>GPU 0 · :8000]
+            VLLM2[vLLM Pod<br>GPU 1 · :8000]
+            VLLM3[vLLM Pod<br>多机 TP/PP]
+        end
+    end
+
+    subgraph Training["🏋️ 训练负载（共享资源池）"]
+        TrainJob[训练 Pod<br>Volcano Job]
+    end
+
+    U --> UI
+    UI --> Server
+    Server --> Planner
+    Server --> Catalog
+    Server --> APIServer
+    Controller --> APIServer
+    APIServer --> KthenaCtrl
+    APIServer --> VolcanoSched
+    KthenaCtrl -->|创建 Pod<br>schedulerName: volcano| APIServer
+    VolcanoSched -->|绑定 Pod → Node| APIServer
+    APIServer --> Kubelet
+    Kubelet --> Pods
+    KthenaCtrl -->|注册端点| KthenaRouter
+    KthenaRouter -->|转发请求| Pods
+    VolcanoSched -.->|队列配额/抢占| TrainJob
+    DevicePlugin -->|上报资源| APIServer
+
+    style Kaldera fill:rgba(52,211,153,0.08),stroke:#34d399,stroke-width:2px
+    style Orchestration fill:rgba(56,189,248,0.08),stroke:#38bdf8,stroke-width:2px
+    style DataPlane fill:rgba(99,102,241,0.08),stroke:#6366f1,stroke-width:2px
+    style Training fill:rgba(251,146,60,0.08),stroke:#fb923c,stroke-width:2px
+    </div>
+    <div class="note">
+      <strong>关键设计：</strong>Kaldera 控制面与 GPU 数据面<strong>没有直接网络连接</strong>。控制面只跟 K8s API 通信；数据面节点上的 kubelet 拉取 Pod spec 并执行。这是标准云原生架构，与 GPUStack（需要 worker agent 注册到 server）不同。
+    </div>
+  </div>
+
+  <h2>3. 核心组件职责边界</h2>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>维度</th><th>Volcano</th><th>Kthena</th><th>Kaldera</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>核心问题</strong></td><td>多 Pod 成组调度、队列配额、优先级抢占、拓扑感知</td><td>模型服务生命周期、推理路由、灰度/限流、自动扩缩</td><td>显存评估、并行方案推荐、资源申请编排、一键部署</td></tr>
+        <tr><td><strong>抽象</strong></td><td>PodGroup、Queue、HyperNode、Job</td><td>ModelServing、ModelServer、ModelRoute</td><td>InferenceDeployment、模型目录、Estimate</td></tr>
+        <tr><td><strong>输入</strong></td><td>Pod spec（资源请求、拓扑约束）</td><td>用户声明"我要跑 Qwen3-0.6B,1 副本，vLLM"</td><td>用户选模型、填 SLA、选卡型</td></tr>
+        <tr><td><strong>输出</strong></td><td>Pod 绑定到具体节点</td><td>可调用的 HTTP 推理端点</td><td>Ready 的 InferenceDeployment + 可对话的模型</td></tr>
+        <tr><td><strong>GPU 感知</strong></td><td>感知资源数量，不感知"模型需要多少显存"</td><td>通过副本数/并行度间接影响资源请求</td><td>Planner 显式计算权重/KV/激活显存</td></tr>
+        <tr><td><strong>负载均衡</strong></td><td>否</td><td>是，Router 按 modelName 路由、限流</td><td>否</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>4. 端到端交互序列图：部署一个模型</h2>
+  <div class="card">
+    <p>以部署 Qwen3-0.6B 为例，展示从用户点击到模型可对话的完整流程。</p>
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant UI as Kaldera UI
+    participant S as kaldera-server
+    participant C as kaldera-controller
+    participant K8s as kube-apiserver
+    participant KC as Kthena Controller
+    participant VS as Volcano Scheduler
+    participant N as GPU Node (kubelet)
+    participant R as Kthena Router
+    participant P as vLLM Pod
+
+    U->>UI: 模型库 → 选 Qwen3-0.6B → 部署
+    UI->>S: POST /api/v1/plan (显存评估)
+    S->>S: Planner.EstimateMemory
+    S-->>UI: 返回 TP/PP 方案
+    U->>UI: 确认方案，创建 InferenceDeployment
+    UI->>S: POST InferenceDeployment CR
+    S->>K8s: apply CR
+    K8s-->>C: watch 事件
+    C->>C: deploy.Render()<br>生成 ModelServing/ModelServer/ModelRoute
+    C->>K8s: apply 三件套
+    K8s-->>KC: watch ModelServing
+    KC->>K8s: 创建 Pod<br>(schedulerName: volcano,<br>resources: nvidia.com/gpu=1)
+    K8s-->>VS: watch Pod/PodGroup
+    VS->>VS: Gang 调度决策<br>(队列配额 + 拓扑 + 资源)
+    VS->>K8s: bind Pod → vm-88-161
+    K8s-->>N: kubelet 拉取
+    N->>N: 挂载 /data/kthena-lab/models<br>启动 vLLM :8000
+    N-->>K8s: Pod Ready
+    K8s-->>KC: watch Pod Ready
+    KC->>R: 注册服务端点<br>modelName=qwen3-0-6b-direct
+    KC->>K8s: 更新 ModelServing status<br>availableReplicas=1
+    K8s-->>C: watch status
+    C->>K8s: 更新 InferenceDeployment<br>phase=Ready, replicas=1/1
+    K8s-->>S: GET /api/v1/deployments
+    S-->>UI: 展示 Ready
+    UI-->>U: ✅ 部署完成，可对话
+    U->>R: POST /v1/chat/completions<br>model=qwen3-0-6b-direct
+    R->>P: 转发到 Pod :8000
+    P-->>R: 流式返回 token
+    R-->>U: SSE 流式响应
+    </div>
+  </div>
+
+  <h2>5. 训推一体：推理扩容时抢占训练资源</h2>
+  <div class="card">
+    <p>这是 Kaldera 的核心价值场景。当 GPU 池被训练占满、推理需要扩容时，通过 Volcano 队列优先级实现平滑回收。</p>
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant K as Kaldera
+    participant K8s as kube-apiserver
+    participant VS as Volcano Scheduler
+    participant T as 训练 Pod
+    participant I as 推理 Pod
+
+    Note over T: 训练任务占满 6 张 GPU<br>队列: train-queue<br>优先级: 低
+    U->>K: 部署新推理模型<br>priorityClassName: infer-online<br>queue: infer-queue
+    K->>K8s: 创建 ModelServing (副本=2)
+    K8s-->>VS: watch 新 PodGroup
+    VS->>VS: 队列配额检查<br>infer-queue 权重高但无空闲卡
+    VS->>VS: 触发抢占策略<br>选择 train-queue 低优任务
+    VS->>K8s: evict 训练 Pod
+    K8s-->>T: SIGTERM → 优雅退出<br>checkpoint 保存
+    T-->>K8s: Pod 终止
+    K8s-->>VS: 资源释放
+    VS->>K8s: bind 推理 Pod → 空闲节点
+    K8s-->>I: kubelet 启动 vLLM
+    I-->>K8s: Ready
+    K8s-->>K: InferenceDeployment Ready
+    K-->>U: ✅ 推理服务上线<br>训练任务自动排队等待
+    </div>
+    <div class="note">
+      <strong>ADR-0002 两阶段申请：</strong>Kaldera 默认 <code>acquireMode: reserve</code>，先创建占位 PodGroup 预热权重，全部就绪后再让正式推理 Pod 以更高优先级抢占占位 Pod，实现"资源到手才部署，无半截服务"。
+    </div>
+  </div>
+
+  <h2>6. 数据面与控制面交互流量</h2>
+  <div class="card">
+    <p>Kaldera 是纯控制面，GPU 数据面不需要部署任何 Kaldera 专属组件。所有交互通过 K8s API 或标准 K8s 机制完成。</p>
+    <table>
+      <thead>
+        <tr><th>方向</th><th>流量</th><th>协议/端口</th><th>发起方</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>控制面 → K8s API</td><td>CRD 读写、Pod 状态查询</td><td>HTTPS :6443</td><td>kaldera-controller / server</td><td>创建 ModelServing、读取 InferenceDeployment 状态</td></tr>
+        <tr><td>K8s API → 数据面</td><td>Pod 调度指令、配置下发</td><td>HTTPS :10250</td><td>kube-apiserver → kubelet</td><td>标准 K8s 机制，非 Kaldera 特有</td></tr>
+        <tr><td>数据面 → 镜像仓库</td><td>拉取 vLLM/SGLang 镜像</td><td>HTTPS :443</td><td>containerd</td><td>一次性，可缓存</td></tr>
+        <tr><td>数据面 → 权重存储</td><td>拉取模型权重</td><td>HTTPS/S3/NFS/CPFS</td><td>vLLM initContainer</td><td>一次性，hostPath 缓存加速</td></tr>
+        <tr><td>用户 → 数据面</td><td>推理请求 (prompt)</td><td>HTTP :30936 (PoC)</td><td>用户 → Kthena Router</td><td>生产应走 Ingress/LB</td></tr>
+        <tr><td>Router → vLLM Pod</td><td>转发推理请求</td><td>HTTP :8000</td><td>Router → Pod IP</td><td>集群内网</td></tr>
+        <tr><td>数据面 → 监控</td><td>指标暴露</td><td>HTTP</td><td>DCGM / vLLM / Router</td><td>Prometheus 抓取</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>7. 关键集成点</h2>
+  <div class="card">
+    <h3>7.1 schedulerName: volcano</h3>
+    <p>Kthena 生成的 Pod spec 明确指定 <code>schedulerName: volcano</code>，绕过 K8s 默认调度器，交给 Volcano 做 gang scheduling。</p>
+
+    <h3>7.2 PodGroup 自动创建</h3>
+    <p>Kthena Controller 为每个 ModelServing 副本组自动创建 Volcano PodGroup，设置 <code>minMember</code>，确保多机 TP/PP 时"要么全起来，要么全不起来"，避免资源死锁。</p>
+
+    <h3>7.3 资源请求透传</h3>
+    <p>Kthena 不感知 GPU 型号，只把 <code>resources.limits.nvidia.com/gpu: 1</code> 透传给 Pod。Volcano 根据节点 allocatable 调度。Kaldera 的 Planner 负责在创建前算清楚"这个模型在这个卡上需要几张卡"。</p>
+
+    <h3>7.4 队列与优先级</h3>
+    <p>Kaldera 的 <code>placement.queue</code> 和 <code>priorityClassName</code> 透传到 ModelServing → PodGroup，让 Volcano 做队列配额管理和跨队列抢占。</p>
+  </div>
+
+  <h2>8. 如果没有 Volcano</h2>
+  <div class="card">
+    <p>用 K8s 默认调度器也能跑单个 vLLM Pod，但会失去：</p>
+    <ul style="color: var(--dim); margin: 12px 0; padding-left: 24px;">
+      <li><strong>Gang scheduling</strong>：多机 TP/PP 时部分 Pod 起来、部分起不来，导致分布式死锁</li>
+      <li><strong>队列配额</strong>：训练和推理混跑时无法保证推理的 GPU 份额</li>
+      <li><strong>抢占</strong>：推理需要扩容时无法主动回收训练占用的卡</li>
+      <li><strong>拓扑感知</strong>：无法保证多机副本落在 NVLink / HyperNode 同一拓扑域内</li>
+    </ul>
+  </div>
+
+  <h2>9. 总结</h2>
+  <div class="card">
+    <p style="font-size: 15px;">
+      <span class="tag tag-volcano">Volcano</span> 是底盘，负责把成组的 Pod 按资源约束、队列配额、拓扑要求放到 GPU 节点上。<br><br>
+      <span class="tag tag-kthena">Kthena</span> 是车身，负责把模型定义转换成 Volcano 可调度的 Pod，并暴露成带路由、限流、灰度的推理服务。<br><br>
+      <span class="tag tag-kaldera">Kaldera</span> 是方向盘，面向用户提供模型目录、显存评估、并行方案推荐、一键部署的抽象，底下生成 Kthena CRD，让算法同学不写 YAML 完成上线。
+    </p>
+    <p style="margin-top: 16px; color: var(--dim);">
+      这个分层让 Kaldera 不需要重新发明调度或推理引擎，专注做"评估 → 申请 → 部署"的编排，实现训推一体的资源池化。
+    </p>
+  </div>
+
+  <footer>
+    Kaldera · 训推一体推理编排 · 基于 Volcano + Kthena · 生成于 2026-12-14
+  </footer>
+</div>
+
+<script>
+  // Theme
+  const btn = document.getElementById('themeBtn');
+  const html = document.documentElement;
+  const saved = localStorage.getItem('kaldera-doc-theme') || 'dark';
+  html.setAttribute('data-theme', saved);
+  btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+  btn.onclick = () => {
+    const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    localStorage.setItem('kaldera-doc-theme', next);
+    btn.textContent = next === 'dark' ? '☀️' : '🌙';
+    mermaid.init(undefined, document.querySelectorAll('.mermaid'));
+  };
+
+  // Mermaid
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: saved === 'dark' ? 'dark' : 'default',
+    themeVariables: {
+      darkMode: saved === 'dark',
+      primaryColor: '#6366f1',
+      primaryTextColor: '#e6ebf5',
+      primaryBorderColor: '#6366f1',
+      lineColor: '#64748b',
+      secondaryColor: '#1a2236',
+      tertiaryColor: '#111827'
+    },
+    flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+    sequence: { useMaxWidth: true, showSequenceNumbers: true, actorMargin: 60 }
+  });
+</script>
+</body>
+</html>
