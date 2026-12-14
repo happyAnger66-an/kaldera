@@ -127,41 +127,41 @@
     <p>从用户请求到 GPU 执行，系统分为五层。每层只与相邻层交互，职责清晰。</p>
     <div class="mermaid">
 graph TD
-    subgraph User["👤 用户层"]
-        U[算法工程师 / 业务方]
+    subgraph L1["👤 用户层"]
+        U["算法工程师 / 业务方"]
     end
 
-    subgraph Kaldera["🎯 Kaldera 控制面 · 训推一体编排"]
-        UI[Web UI<br>模型库 / 资源总览 / 对话]
-        Server[kaldera-server<br>REST API :8080]
-        Controller[kaldera-controller<br>InferenceDeployment Reconciler]
-        Planner[Planner<br>显存估算 / TP-PP 枚举 / 容量评估]
-        Catalog[模型目录<br>config.json 解析]
+    subgraph L2["🎯 Kaldera 控制面 · 训推一体编排"]
+        UI["Web UI<br>模型库 / 资源总览 / 对话"]
+        Server["kaldera-server<br>REST API :8080"]
+        Controller["kaldera-controller<br>InferenceDeployment Reconciler"]
+        Planner["Planner<br>显存估算 / TP-PP 枚举 / 容量评估"]
+        Catalog["模型目录<br>config.json 解析"]
     end
 
-    subgraph K8sAPI["☸️ Kubernetes 控制面"]
-        APIServer[kube-apiserver<br>CRD / etcd]
+    subgraph L3["☸️ Kubernetes 控制面"]
+        APIServer["kube-apiserver<br>CRD / etcd"]
     end
 
-    subgraph Orchestration["🧠 推理编排与调度层"]
-        KthenaCtrl[Kthena Controller<br>ModelServing → Pod 模板<br>ModelServer → 服务注册<br>ModelRoute → 路由规则]
-        KthenaRouter[Kthena Router<br>modelName 路由 / 限流 / 鉴权]
-        VolcanoSched[Volcano Scheduler<br>Gang 调度 / 队列 / 抢占 / 拓扑]
-        VolcanoCtrl[Volcano Controllers<br>PodGroup / Queue 管理]
+    subgraph L4["🧠 推理编排与调度层"]
+        KthenaCtrl["Kthena Controller<br>ModelServing → Pod 模板<br>ModelServer → 服务注册<br>ModelRoute → 路由规则"]
+        KthenaRouter["Kthena Router<br>modelName 路由 / 限流 / 鉴权"]
+        VolcanoSched["Volcano Scheduler<br>Gang 调度 / 队列 / 抢占 / 拓扑"]
+        VolcanoCtrl["Volcano Controllers<br>PodGroup / Queue 管理"]
     end
 
-    subgraph DataPlane["🖥️ GPU 数据面"]
-        Kubelet[kubelet + containerd]
-        DevicePlugin[nvidia-device-plugin<br>上报 nvidia.com/gpu]
+    subgraph L5["🖥️ GPU 数据面"]
+        Kubelet["kubelet + containerd"]
+        DevicePlugin["nvidia-device-plugin<br>上报 nvidia.com/gpu"]
         subgraph Pods["推理 Pods"]
-            VLLM1[vLLM Pod<br>GPU 0 · :8000]
-            VLLM2[vLLM Pod<br>GPU 1 · :8000]
-            VLLM3[vLLM Pod<br>多机 TP/PP]
+            VLLM1["vLLM Pod<br>GPU 0 · :8000"]
+            VLLM2["vLLM Pod<br>GPU 1 · :8000"]
+            VLLM3["vLLM Pod<br>多机 TP/PP"]
         end
     end
 
-    subgraph Training["🏋️ 训练负载（共享资源池）"]
-        TrainJob[训练 Pod<br>Volcano Job]
+    subgraph L6["🏋️ 训练负载（共享资源池）"]
+        TrainJob["训练 Pod<br>Volcano Job"]
     end
 
     U --> UI
@@ -181,10 +181,10 @@ graph TD
     VolcanoSched -.->|队列配额/抢占| TrainJob
     DevicePlugin -->|上报资源| APIServer
 
-    style Kaldera fill:rgba(52,211,153,0.08),stroke:#34d399,stroke-width:2px
-    style Orchestration fill:rgba(56,189,248,0.08),stroke:#38bdf8,stroke-width:2px
-    style DataPlane fill:rgba(99,102,241,0.08),stroke:#6366f1,stroke-width:2px
-    style Training fill:rgba(251,146,60,0.08),stroke:#fb923c,stroke-width:2px
+    style L2 fill:rgba(52,211,153,0.08),stroke:#34d399,stroke-width:2px
+    style L4 fill:rgba(56,189,248,0.08),stroke:#38bdf8,stroke-width:2px
+    style L5 fill:rgba(99,102,241,0.08),stroke:#6366f1,stroke-width:2px
+    style L6 fill:rgba(251,146,60,0.08),stroke:#fb923c,stroke-width:2px
     </div>
     <div class="note">
       <strong>关键设计：</strong>Kaldera 控制面与 GPU 数据面<strong>没有直接网络连接</strong>。控制面只跟 K8s API 通信；数据面节点上的 kubelet 拉取 Pod spec 并执行。这是标准云原生架构，与 GPUStack（需要 worker agent 注册到 server）不同。
