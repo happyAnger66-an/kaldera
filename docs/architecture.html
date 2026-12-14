@@ -7,92 +7,55 @@
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 <style>
   :root {
-    --bg: #0a0e1a;
-    --panel: #111827;
-    --card: #1a2236;
-    --border: rgba(255,255,255,0.08);
-    --text: #e6ebf5;
-    --dim: #94a3b8;
-    --faint: #64748b;
-    --accent: #6366f1;
-    --accent2: #38bdf8;
-    --success: #34d399;
-    --warn: #fb923c;
-    --shadow: 0 12px 34px rgba(2,6,23,0.6);
+    --bg: #0a0e1a; --panel: #111827; --card: #1a2236;
+    --border: rgba(255,255,255,0.08); --text: #e6ebf5;
+    --dim: #94a3b8; --faint: #64748b; --accent: #6366f1; --accent2: #38bdf8;
+    --success: #34d399; --warn: #fb923c; --shadow: 0 12px 34px rgba(2,6,23,0.6);
   }
   [data-theme="light"] {
-    --bg: #f4f6fb;
-    --panel: #ffffff;
-    --card: #ffffff;
-    --border: rgba(15,23,42,0.08);
-    --text: #1e293b;
-    --dim: #64748b;
-    --faint: #94a3b8;
-    --shadow: 0 12px 30px rgba(15,23,42,0.12);
+    --bg: #f4f6fb; --panel: #ffffff; --card: #ffffff;
+    --border: rgba(15,23,42,0.08); --text: #1e293b;
+    --dim: #64748b; --faint: #94a3b8; --shadow: 0 12px 30px rgba(15,23,42,0.12);
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: 'Inter', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    line-height: 1.7;
-  }
-  .container { max-width: 1080px; margin: 0 auto; padding: 32px 24px 80px; }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
-  }
-  .logo { display: flex; align-items: center; gap: 12px; }
-  .logo-icon {
-    width: 36px; height: 36px; border-radius: 10px;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 800; color: #fff; font-size: 18px;
-    box-shadow: 0 0 20px rgba(99,102,241,0.5);
-  }
-  h1 { font-size: 28px; margin: 0; letter-spacing: -0.5px; }
-  .subtitle { color: var(--dim); font-size: 14px; margin-top: 4px; }
-  .theme-toggle {
-    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border);
-    background: transparent; color: var(--dim); font-size: 18px; cursor: pointer;
-    transition: all 0.2s;
-  }
-  .theme-toggle:hover { color: var(--accent); border-color: var(--accent); transform: rotate(15deg); }
-  h2 {
-    font-size: 22px; margin: 48px 0 20px; padding-bottom: 10px;
-    border-bottom: 2px solid var(--accent); display: inline-block;
-  }
-  h3 { font-size: 17px; margin: 32px 0 14px; color: var(--text); }
-  p { margin: 12px 0; color: var(--dim); }
-  strong { color: var(--text); }
-  .card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-    padding: 24px; margin: 20px 0; box-shadow: var(--shadow);
-  }
-  .mermaid {
-    display: flex; justify-content: center; margin: 24px 0;
-    padding: 24px; background: var(--panel); border-radius: 12px;
-    border: 1px solid var(--border); overflow-x: auto;
-  }
-  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
-  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
-  th { color: var(--text); font-weight: 600; background: rgba(99,102,241,0.06); }
-  td { color: var(--dim); }
-  tr:hover td { background: rgba(99,102,241,0.04); }
-  .tag {
-    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px;
-    font-weight: 600; margin-right: 6px;
-  }
-  .tag-volcano { background: rgba(99,102,241,0.15); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.3); }
-  .tag-kthena { background: rgba(56,189,248,0.15); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); }
-  .tag-kaldera { background: rgba(52,211,153,0.15); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.3); }
-  .tag-user { background: rgba(251,146,60,0.15); color: #fdba74; border: 1px solid rgba(251,146,60,0.3); }
-  .highlight { color: var(--accent2); font-weight: 600; }
-  .note {
-    background: rgba(99,102,241,0.08); border-left: 3px solid var(--accent);
-    padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 20px 0; font-size: 14px;
-  }
-  .note strong { color: var(--accent); }
-  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--faint); font-size: 12px; text-align: center; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Inter',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif; line-height:1.7; }
+  .container { max-width:1080px; margin:0 auto; padding:32px 24px 80px; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:40px; padding-bottom:20px; border-bottom:1px solid var(--border); }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon { width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; font-size:18px; box-shadow:0 0 20px rgba(99,102,241,0.5); }
+  h1 { font-size:28px; margin:0; letter-spacing:-0.5px; }
+  .subtitle { color:var(--dim); font-size:14px; margin-top:4px; }
+  .theme-toggle { width:38px; height:38px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--dim); font-size:18px; cursor:pointer; transition:all 0.2s; }
+  .theme-toggle:hover { color:var(--accent); border-color:var(--accent); transform:rotate(15deg); }
+  h2 { font-size:22px; margin:48px 0 20px; padding-bottom:10px; border-bottom:2px solid var(--accent); display:inline-block; }
+  h3 { font-size:17px; margin:32px 0 14px; color:var(--text); }
+  p { margin:12px 0; color:var(--dim); }
+  strong { color:var(--text); }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; margin:20px 0; box-shadow:var(--shadow); }
+  .mermaid { display:flex; justify-content:center; margin:24px 0; padding:24px; background:var(--panel); border-radius:12px; border:1px solid var(--border); overflow-x:auto; cursor:zoom-in; min-height:200px; }
+  .mermaid:hover { border-color:var(--accent); }
+  .mermaid svg { max-width:100%; height:auto; }
+  table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14px; }
+  th, td { padding:12px 14px; text-align:left; border-bottom:1px solid var(--border); }
+  th { color:var(--text); font-weight:600; background:rgba(99,102,241,0.06); }
+  td { color:var(--dim); }
+  tr:hover td { background:rgba(99,102,241,0.04); }
+  .tag { display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; margin-right:6px; }
+  .tag-volcano { background:rgba(99,102,241,0.15); color:#a5b4fc; border:1px solid rgba(99,102,241,0.3); }
+  .tag-kthena { background:rgba(56,189,248,0.15); color:#7dd3fc; border:1px solid rgba(56,189,248,0.3); }
+  .tag-kaldera { background:rgba(52,211,153,0.15); color:#6ee7b7; border:1px solid rgba(52,211,153,0.3); }
+  .note { background:rgba(99,102,241,0.08); border-left:3px solid var(--accent); padding:14px 18px; border-radius:0 10px 10px 0; margin:20px 0; font-size:14px; }
+  .note strong { color:var(--accent); }
+  footer { margin-top:60px; padding-top:20px; border-top:1px solid var(--border); color:var(--faint); font-size:12px; text-align:center; }
+  /* zoom modal */
+  .modal { display:none; position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.85); backdrop-filter:blur(6px); padding:20px; }
+  .modal.open { display:flex; align-items:center; justify-content:center; }
+  .modal-content { max-width:95vw; max-height:95vh; overflow:auto; background:var(--panel); border-radius:14px; padding:20px; position:relative; }
+  .modal-close { position:absolute; top:12px; right:12px; width:36px; height:36px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:18px; cursor:pointer; z-index:10; }
+  .modal-close:hover { color:var(--accent); border-color:var(--accent); }
+  .modal-body svg { min-width:800px; }
+  .zoom-hint { position:absolute; top:8px; right:12px; font-size:12px; color:var(--faint); opacity:0.7; }
+  .mermaid-wrap { position:relative; }
 </style>
 </head>
 <body>
@@ -112,10 +75,10 @@
 
   <h2>1. 一句话定位</h2>
   <div class="card">
-    <p style="font-size: 16px; color: var(--text);">
+    <p style="font-size:16px; color:var(--text);">
       <strong>Volcano 是通用批处理/AI 调度器（管"怎么把 Pod 放到节点上")，Kthena 是推理服务编排层（管"怎么把模型跑起来、暴露成服务")。Kthena 不自己调度 Pod，它把调度工作委托给 Volcano。Kaldera 是面向用户的"评估 → 申请 → 部署"编排层，底下生成 Kthena CRD。</strong>
     </p>
-    <p style="margin-top: 12px;">
+    <p style="margin-top:12px;">
       <span class="tag tag-volcano">Volcano</span> 底盘：Gang 调度、队列配额、抢占、拓扑感知
       <span class="tag tag-kthena">Kthena</span> 车身：模型服务生命周期、推理路由、灰度限流
       <span class="tag tag-kaldera">Kaldera</span> 方向盘：模型目录、显存评估、一键部署
@@ -124,44 +87,46 @@
 
   <h2>2. 分层架构图</h2>
   <div class="card">
-    <p>从用户请求到 GPU 执行，系统分为五层。每层只与相邻层交互，职责清晰。</p>
-    <div class="mermaid">
+    <p>从用户请求到 GPU 执行，系统分为五层。每层只与相邻层交互，职责清晰。点击图可放大。</p>
+    <div class="mermaid-wrap">
+      <span class="zoom-hint">点击放大 🔍</span>
+      <div class="mermaid">
 graph TD
-    subgraph L1["👤 用户层"]
+    subgraph L1["用户层"]
         U["算法工程师 / 业务方"]
     end
 
-    subgraph L2["🎯 Kaldera 控制面 · 训推一体编排"]
-        UI["Web UI<br>模型库 / 资源总览 / 对话"]
-        Server["kaldera-server<br>REST API :8080"]
-        Controller["kaldera-controller<br>InferenceDeployment Reconciler"]
-        Planner["Planner<br>显存估算 / TP-PP 枚举 / 容量评估"]
-        Catalog["模型目录<br>config.json 解析"]
+    subgraph L2["Kaldera 控制面 · 训推一体编排"]
+        UI["Web UI - 模型库 / 资源总览 / 对话"]
+        Server["kaldera-server - REST API :8080"]
+        Controller["kaldera-controller - InferenceDeployment Reconciler"]
+        Planner["Planner - 显存估算 / TP-PP 枚举 / 容量评估"]
+        Catalog["模型目录 - config.json 解析"]
     end
 
-    subgraph L3["☸️ Kubernetes 控制面"]
-        APIServer["kube-apiserver<br>CRD / etcd"]
+    subgraph L3["Kubernetes 控制面"]
+        APIServer["kube-apiserver - CRD / etcd"]
     end
 
-    subgraph L4["🧠 推理编排与调度层"]
-        KthenaCtrl["Kthena Controller<br>ModelServing → Pod 模板<br>ModelServer → 服务注册<br>ModelRoute → 路由规则"]
-        KthenaRouter["Kthena Router<br>modelName 路由 / 限流 / 鉴权"]
-        VolcanoSched["Volcano Scheduler<br>Gang 调度 / 队列 / 抢占 / 拓扑"]
-        VolcanoCtrl["Volcano Controllers<br>PodGroup / Queue 管理"]
+    subgraph L4["推理编排与调度层"]
+        KthenaCtrl["Kthena Controller - ModelServing → Pod 模板 - ModelServer → 服务注册 - ModelRoute → 路由规则"]
+        KthenaRouter["Kthena Router - modelName 路由 / 限流 / 鉴权"]
+        VolcanoSched["Volcano Scheduler - Gang 调度 / 队列 / 抢占 / 拓扑"]
+        VolcanoCtrl["Volcano Controllers - PodGroup / Queue 管理"]
     end
 
-    subgraph L5["🖥️ GPU 数据面"]
+    subgraph L5["GPU 数据面"]
         Kubelet["kubelet + containerd"]
-        DevicePlugin["nvidia-device-plugin<br>上报 nvidia.com/gpu"]
+        DevicePlugin["nvidia-device-plugin - 上报 nvidia.com/gpu"]
         subgraph Pods["推理 Pods"]
-            VLLM1["vLLM Pod<br>GPU 0 · :8000"]
-            VLLM2["vLLM Pod<br>GPU 1 · :8000"]
-            VLLM3["vLLM Pod<br>多机 TP/PP"]
+            VLLM1["vLLM Pod - GPU 0 - :8000"]
+            VLLM2["vLLM Pod - GPU 1 - :8000"]
+            VLLM3["vLLM Pod - 多机 TP/PP"]
         end
     end
 
-    subgraph L6["🏋️ 训练负载（共享资源池）"]
-        TrainJob["训练 Pod<br>Volcano Job"]
+    subgraph L6["训练负载（共享资源池）"]
+        TrainJob["训练 Pod - Volcano Job"]
     end
 
     U --> UI
@@ -172,7 +137,7 @@ graph TD
     Controller --> APIServer
     APIServer --> KthenaCtrl
     APIServer --> VolcanoSched
-    KthenaCtrl -->|创建 Pod<br>schedulerName: volcano| APIServer
+    KthenaCtrl -->|创建 Pod schedulerName=volcano| APIServer
     VolcanoSched -->|绑定 Pod → Node| APIServer
     APIServer --> Kubelet
     Kubelet --> Pods
@@ -185,6 +150,7 @@ graph TD
     style L4 fill:rgba(56,189,248,0.08),stroke:#38bdf8,stroke-width:2px
     style L5 fill:rgba(99,102,241,0.08),stroke:#6366f1,stroke-width:2px
     style L6 fill:rgba(251,146,60,0.08),stroke:#fb923c,stroke-width:2px
+      </div>
     </div>
     <div class="note">
       <strong>关键设计：</strong>Kaldera 控制面与 GPU 数据面<strong>没有直接网络连接</strong>。控制面只跟 K8s API 通信；数据面节点上的 kubelet 拉取 Pod spec 并执行。这是标准云原生架构，与 GPUStack（需要 worker agent 注册到 server）不同。
@@ -210,8 +176,10 @@ graph TD
 
   <h2>4. 端到端交互序列图：部署一个模型</h2>
   <div class="card">
-    <p>以部署 Qwen3-0.6B 为例，展示从用户点击到模型可对话的完整流程。</p>
-    <div class="mermaid">
+    <p>以部署 Qwen3-0.6B 为例，展示从用户点击到模型可对话的完整流程。点击图可放大。</p>
+    <div class="mermaid-wrap">
+      <span class="zoom-hint">点击放大 🔍</span>
+      <div class="mermaid">
 sequenceDiagram
     autonumber
     participant U as 用户
@@ -221,47 +189,50 @@ sequenceDiagram
     participant K8s as kube-apiserver
     participant KC as Kthena Controller
     participant VS as Volcano Scheduler
-    participant N as GPU Node (kubelet)
+    participant N as GPU Node
     participant R as Kthena Router
     participant P as vLLM Pod
 
     U->>UI: 模型库 → 选 Qwen3-0.6B → 部署
-    UI->>S: POST /api/v1/plan (显存评估)
+    UI->>S: POST /api/v1/plan 显存评估
     S->>S: Planner.EstimateMemory
     S-->>UI: 返回 TP/PP 方案
     U->>UI: 确认方案，创建 InferenceDeployment
     UI->>S: POST InferenceDeployment CR
     S->>K8s: apply CR
     K8s-->>C: watch 事件
-    C->>C: deploy.Render()<br>生成 ModelServing/ModelServer/ModelRoute
-    C->>K8s: apply 三件套
+    C->>C: deploy.Render() 生成三件套
+    C->>K8s: apply ModelServing/ModelServer/ModelRoute
     K8s-->>KC: watch ModelServing
-    KC->>K8s: 创建 Pod<br>(schedulerName: volcano,<br>resources: nvidia.com/gpu=1)
+    KC->>K8s: 创建 Pod schedulerName=volcano resources=gpu:1
     K8s-->>VS: watch Pod/PodGroup
-    VS->>VS: Gang 调度决策<br>(队列配额 + 拓扑 + 资源)
-    VS->>K8s: bind Pod → vm-88-161
+    VS->>VS: Gang 调度决策
+    VS->>K8s: bind Pod → Node
     K8s-->>N: kubelet 拉取
-    N->>N: 挂载 /data/kthena-lab/models<br>启动 vLLM :8000
+    N->>N: 挂载模型卷 启动 vLLM :8000
     N-->>K8s: Pod Ready
     K8s-->>KC: watch Pod Ready
-    KC->>R: 注册服务端点<br>modelName=qwen3-0-6b-direct
-    KC->>K8s: 更新 ModelServing status<br>availableReplicas=1
+    KC->>R: 注册服务端点 modelName
+    KC->>K8s: 更新 ModelServing status availableReplicas=1
     K8s-->>C: watch status
-    C->>K8s: 更新 InferenceDeployment<br>phase=Ready, replicas=1/1
+    C->>K8s: 更新 InferenceDeployment phase=Ready
     K8s-->>S: GET /api/v1/deployments
     S-->>UI: 展示 Ready
-    UI-->>U: ✅ 部署完成，可对话
-    U->>R: POST /v1/chat/completions<br>model=qwen3-0-6b-direct
+    UI-->>U: 部署完成 可对话
+    U->>R: POST /v1/chat/completions model=...
     R->>P: 转发到 Pod :8000
     P-->>R: 流式返回 token
     R-->>U: SSE 流式响应
+      </div>
     </div>
   </div>
 
   <h2>5. 训推一体：推理扩容时抢占训练资源</h2>
   <div class="card">
-    <p>这是 Kaldera 的核心价值场景。当 GPU 池被训练占满、推理需要扩容时，通过 Volcano 队列优先级实现平滑回收。</p>
-    <div class="mermaid">
+    <p>当 GPU 池被训练占满、推理需要扩容时，通过 Volcano 队列优先级实现平滑回收。点击图可放大。</p>
+    <div class="mermaid-wrap">
+      <span class="zoom-hint">点击放大 🔍</span>
+      <div class="mermaid">
 sequenceDiagram
     autonumber
     participant U as 用户
@@ -271,21 +242,22 @@ sequenceDiagram
     participant T as 训练 Pod
     participant I as 推理 Pod
 
-    Note over T: 训练任务占满 6 张 GPU<br>队列: train-queue<br>优先级: 低
-    U->>K: 部署新推理模型<br>priorityClassName: infer-online<br>queue: infer-queue
-    K->>K8s: 创建 ModelServing (副本=2)
+    Note over T: 训练任务占满 GPU 队列=train-queue 优先级=低
+    U->>K: 部署新推理模型 priority=infer-online queue=infer-queue
+    K->>K8s: 创建 ModelServing 副本=2
     K8s-->>VS: watch 新 PodGroup
-    VS->>VS: 队列配额检查<br>infer-queue 权重高但无空闲卡
-    VS->>VS: 触发抢占策略<br>选择 train-queue 低优任务
+    VS->>VS: 队列配额检查 infer-queue 权重高但无空闲卡
+    VS->>VS: 触发抢占策略 选择 train-queue 低优任务
     VS->>K8s: evict 训练 Pod
-    K8s-->>T: SIGTERM → 优雅退出<br>checkpoint 保存
+    K8s-->>T: SIGTERM 优雅退出 checkpoint 保存
     T-->>K8s: Pod 终止
     K8s-->>VS: 资源释放
     VS->>K8s: bind 推理 Pod → 空闲节点
     K8s-->>I: kubelet 启动 vLLM
     I-->>K8s: Ready
     K8s-->>K: InferenceDeployment Ready
-    K-->>U: ✅ 推理服务上线<br>训练任务自动排队等待
+    K-->>U: 推理服务上线 训练任务自动排队等待
+      </div>
     </div>
     <div class="note">
       <strong>ADR-0002 两阶段申请：</strong>Kaldera 默认 <code>acquireMode: reserve</code>，先创建占位 PodGroup 预热权重，全部就绪后再让正式推理 Pod 以更高优先级抢占占位 Pod，实现"资源到手才部署，无半截服务"。
@@ -329,7 +301,7 @@ sequenceDiagram
   <h2>8. 如果没有 Volcano</h2>
   <div class="card">
     <p>用 K8s 默认调度器也能跑单个 vLLM Pod，但会失去：</p>
-    <ul style="color: var(--dim); margin: 12px 0; padding-left: 24px;">
+    <ul style="color:var(--dim); margin:12px 0; padding-left:24px;">
       <li><strong>Gang scheduling</strong>：多机 TP/PP 时部分 Pod 起来、部分起不来，导致分布式死锁</li>
       <li><strong>队列配额</strong>：训练和推理混跑时无法保证推理的 GPU 份额</li>
       <li><strong>抢占</strong>：推理需要扩容时无法主动回收训练占用的卡</li>
@@ -339,12 +311,12 @@ sequenceDiagram
 
   <h2>9. 总结</h2>
   <div class="card">
-    <p style="font-size: 15px;">
+    <p style="font-size:15px;">
       <span class="tag tag-volcano">Volcano</span> 是底盘，负责把成组的 Pod 按资源约束、队列配额、拓扑要求放到 GPU 节点上。<br><br>
       <span class="tag tag-kthena">Kthena</span> 是车身，负责把模型定义转换成 Volcano 可调度的 Pod，并暴露成带路由、限流、灰度的推理服务。<br><br>
       <span class="tag tag-kaldera">Kaldera</span> 是方向盘，面向用户提供模型目录、显存评估、并行方案推荐、一键部署的抽象，底下生成 Kthena CRD，让算法同学不写 YAML 完成上线。
     </p>
-    <p style="margin-top: 16px; color: var(--dim);">
+    <p style="margin-top:16px; color:var(--dim);">
       这个分层让 Kaldera 不需要重新发明调度或推理引擎，专注做"评估 → 申请 → 部署"的编排，实现训推一体的资源池化。
     </p>
   </div>
@@ -354,36 +326,89 @@ sequenceDiagram
   </footer>
 </div>
 
+<!-- Zoom modal -->
+<div class="modal" id="zoomModal">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeZoom()">✕</button>
+    <div class="modal-body" id="zoomBody"></div>
+  </div>
+</div>
+
 <script>
-  // Theme
   const btn = document.getElementById('themeBtn');
   const html = document.documentElement;
   const saved = localStorage.getItem('kaldera-doc-theme') || 'dark';
   html.setAttribute('data-theme', saved);
   btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+
+  function initMermaid() {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: html.getAttribute('data-theme') === 'dark' ? 'dark' : 'default',
+      themeVariables: {
+        darkMode: html.getAttribute('data-theme') === 'dark',
+        primaryColor: '#6366f1',
+        primaryTextColor: '#e6ebf5',
+        primaryBorderColor: '#6366f1',
+        lineColor: '#64748b',
+        secondaryColor: '#1a2236',
+        tertiaryColor: '#111827'
+      },
+      flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+      sequence: { useMaxWidth: true, showSequenceNumbers: true, actorMargin: 60 }
+    });
+  }
+  initMermaid();
+
   btn.onclick = () => {
     const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     html.setAttribute('data-theme', next);
     localStorage.setItem('kaldera-doc-theme', next);
     btn.textContent = next === 'dark' ? '☀️' : '🌙';
+    // Re-render mermaid with new theme
+    document.querySelectorAll('.mermaid').forEach(el => {
+      el.removeAttribute('data-processed');
+      el.innerHTML = el.getAttribute('data-original') || el.innerHTML;
+    });
+    initMermaid();
     mermaid.init(undefined, document.querySelectorAll('.mermaid'));
   };
 
-  // Mermaid
-  mermaid.initialize({
-    startOnLoad: true,
-    theme: saved === 'dark' ? 'dark' : 'default',
-    themeVariables: {
-      darkMode: saved === 'dark',
-      primaryColor: '#6366f1',
-      primaryTextColor: '#e6ebf5',
-      primaryBorderColor: '#6366f1',
-      lineColor: '#64748b',
-      secondaryColor: '#1a2236',
-      tertiaryColor: '#111827'
-    },
-    flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
-    sequence: { useMaxWidth: true, showSequenceNumbers: true, actorMargin: 60 }
+  // Store original mermaid text for re-render
+  document.querySelectorAll('.mermaid').forEach(el => {
+    el.setAttribute('data-original', el.textContent.trim());
+  });
+
+  // Zoom modal
+  const modal = document.getElementById('zoomModal');
+  const zoomBody = document.getElementById('zoomBody');
+
+  document.querySelectorAll('.mermaid').forEach(el => {
+    el.addEventListener('click', () => {
+      const svg = el.querySelector('svg');
+      if (!svg) return;
+      zoomBody.innerHTML = '';
+      const clone = svg.cloneNode(true);
+      clone.style.width = 'auto';
+      clone.style.height = 'auto';
+      clone.style.maxWidth = 'none';
+      clone.style.maxHeight = 'none';
+      zoomBody.appendChild(clone);
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+
+  function closeZoom() {
+    modal.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeZoom();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeZoom();
   });
 </script>
 </body>
