@@ -450,9 +450,109 @@
 
     <h3>7.4 队列与优先级</h3>
     <p>Kaldera 的 <code>placement.queue</code> 和 <code>priorityClassName</code> 透传到 ModelServing → PodGroup，让 Volcano 做队列配额管理和跨队列抢占。</p>
+
+    <h3>7.5 Kthena Router 的特殊权限（部署必须）</h3>
+    <p>Router 不是普通反向代理，它需要<strong>直接 watch K8s Pods</strong>来实现智能路由（KV cache 亲和、least-request、GPU 负载感知）。部署时必须确保 Router 的 ServiceAccount 有以下 RBAC 权限：</p>
+    <table>
+      <thead>
+        <tr><th>资源</th><th>权限</th><th>用途</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>pods</code></td><td><code>get, list, watch</code></td><td>发现后端 Pod IP，感知 Ready/Terminating 状态</td></tr>
+        <tr><td><code>services</code></td><td><code>get, list, watch</code></td><td>读取 Service 注解（可选配置来源）</td></tr>
+        <tr><td><code>modelroutes.networking.serving.volcano.sh</code></td><td><code>get, list, watch</code></td><td>路由规则（modelName → ModelServer)</td></tr>
+        <tr><td><code>modelservers.networking.serving.volcano.sh</code></td><td><code>get, list, watch</code></td><td>后端定义（workloadSelector → Pod 标签）</td></tr>
+        <tr><td><code>secrets</code></td><td><code>get, list, watch</code></td><td>TLS 证书（webhook)</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;">Helm 安装 Kthena 时会自动创建 ClusterRole <code>kthena-router</code> 和对应 binding。<strong>如果手动部署或迁移到其他集群，必须确保这些权限存在</strong>，否则 Router 启动后无法发现任何后端，所有请求返回 <code>route not found</code>。</p>
+    <div class="note">
+      <strong>验证权限：</strong><code>kubectl auth can-i list pods --as=system:serviceaccount:kthena-system:kthena-router</code> 应返回 <code>yes</code>。
+    </div>
   </div>
 
-  <h2>8. 如果没有 Volcano</h2>
+  <h2>8. 外部访问：用户如何调用推理 API</h2>
+  <div class="card">
+    <p>Kthena Router 是集群内服务，用户在外部。访问链路取决于部署环境：</p>
+
+    <h3>8.1 当前 PoC（5000pro 测试集群）</h3>
+    <p>Router Service 类型为 <code>LoadBalancer</code>，但裸金属环境没有云厂商 LB 实现，<code>EXTERNAL-IP</code> 一直处于 <code>&lt;pending&gt;</code>。实际通过 <strong>NodePort</strong> 访问：</p>
+    <pre style="background:var(--panel); padding:14px; border-radius:8px; overflow-x:auto; font-size:13px;"><code># Router Service 自动分配 NodePort
+$ kubectl get svc kthena-router -n kthena-system
+NAME            TYPE           CLUSTER-IP    PORT(S)       AGE
+kthena-router   LoadBalancer   10.43.23.3    80:30936/TCP  40h
+
+# 外部访问（任何节点 IP + NodePort）
+curl http://&lt;node-ip&gt;:30936/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"qwen3-0-6b-direct","messages":[...]}'</code></pre>
+    <p style="color:var(--dim); font-size:13px;">⚠️ NodePort 方式不适合生产：无 TLS、无负载均衡、端口冲突风险、单点。</p>
+
+    <h3>8.2 生产环境推荐方式</h3>
+    <table>
+      <thead>
+        <tr><th>方式</th><th>适用场景</th><th>优点</th><th>缺点</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Ingress (NGINX / Traefik)</strong></td>
+          <td>通用，最推荐</td>
+          <td>TLS 终止、路径路由、限流、WAF</td>
+          <td>额外组件，长连接/SSE 需要调优</td>
+        </tr>
+        <tr>
+          <td><strong>Gateway API (Envoy / Kong)</strong></td>
+          <td>云原生，逐步替代 Ingress</td>
+          <td>更丰富的流量策略、TCP/UDP 支持</td>
+          <td>生态较新，K8s 版本要求 ≥1.26</td>
+        </tr>
+        <tr>
+          <td><strong>云厂商 LB (ALB/NLB/CLB)</strong></td>
+          <td>公有云</td>
+          <td>托管、自动扩容、DDoS 防护</td>
+          <td>绑定厂商，成本高</td>
+        </tr>
+        <tr>
+          <td><strong>MetalLB</strong></td>
+          <td>裸金属/私有云</td>
+          <td>给 LoadBalancer 类型分配真实 IP</td>
+          <td>需要预留 IP 池，配置 ARP/BGP</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>8.3 推荐的 Ingress 配置（NGINX 示例）</h3>
+    <pre style="background:var(--panel); padding:14px; border-radius:8px; overflow-x:auto; font-size:13px;"><code>apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kthena-router
+  namespace: kthena-system
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"   # 长生成
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"       # SSE 流式必须关闭缓冲
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: infer.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kthena-router
+            port:
+              number: 80
+  tls:
+  - hosts: [infer.example.com]
+    secretName: infer-tls</code></pre>
+
+    <h3>8.4 Kaldera 的角色</h3>
+    <p>Kaldera 不直接管理 Ingress/Gateway。它生成的 <code>InferenceDeployment</code> 可以扩展一个 <code>ingress</code> 字段，由 kaldera-controller 自动创建对应的 Ingress 资源，并注入 TLS 和域名。这是 M3 的待办项。</p>
+  </div>
+
+  <h2>9. 如果没有 Volcano</h2>
   <div class="card">
     <p>用 K8s 默认调度器也能跑单个 vLLM Pod，但会失去：</p>
     <ul style="color:var(--dim); margin:12px 0; padding-left:24px;">
