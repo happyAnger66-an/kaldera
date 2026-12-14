@@ -109,7 +109,7 @@ graph TD
     end
 
     subgraph L4["推理编排与调度层"]
-        KthenaCtrl["Kthena Controller - ModelServing → Pod 模板 - ModelServer → 服务注册 - ModelRoute → 路由规则"]
+        KthenaCtrl["Kthena Controller - ModelServing  to  Pod 模板 - ModelServer  to  服务注册 - ModelRoute  to  路由规则"]
         KthenaRouter["Kthena Router - modelName 路由 / 限流 / 鉴权"]
         VolcanoSched["Volcano Scheduler - Gang 调度 / 队列 / 抢占 / 拓扑"]
         VolcanoCtrl["Volcano Controllers - PodGroup / Queue 管理"]
@@ -137,8 +137,8 @@ graph TD
     Controller --> APIServer
     APIServer --> KthenaCtrl
     APIServer --> VolcanoSched
-    KthenaCtrl -->|创建 Pod schedulerName=volcano| APIServer
-    VolcanoSched -->|绑定 Pod → Node| APIServer
+    KthenaCtrl -->|创建 Pod schedulerName volcano| APIServer
+    VolcanoSched -->|绑定 Pod 到 Node| APIServer
     APIServer --> Kubelet
     Kubelet --> Pods
     KthenaCtrl -->|注册端点| KthenaRouter
@@ -193,7 +193,7 @@ sequenceDiagram
     participant R as Kthena Router
     participant P as vLLM Pod
 
-    U->>UI: 模型库 → 选 Qwen3-0.6B → 部署
+    U->>UI: 模型库  to  选 Qwen3-0.6B  to  部署
     UI->>S: POST /api/v1/plan 显存评估
     S->>S: Planner.EstimateMemory
     S-->>UI: 返回 TP/PP 方案
@@ -204,22 +204,22 @@ sequenceDiagram
     C->>C: deploy.Render() 生成三件套
     C->>K8s: apply ModelServing/ModelServer/ModelRoute
     K8s-->>KC: watch ModelServing
-    KC->>K8s: 创建 Pod schedulerName=volcano resources=gpu:1
+    KC->>K8s: 创建 Pod schedulerName volcano resources gpu:1
     K8s-->>VS: watch Pod/PodGroup
     VS->>VS: Gang 调度决策
-    VS->>K8s: bind Pod → Node
+    VS->>K8s: bind Pod  to  Node
     K8s-->>N: kubelet 拉取
     N->>N: 挂载模型卷 启动 vLLM :8000
     N-->>K8s: Pod Ready
     K8s-->>KC: watch Pod Ready
     KC->>R: 注册服务端点 modelName
-    KC->>K8s: 更新 ModelServing status availableReplicas=1
+    KC->>K8s: 更新 ModelServing status availableReplicas 1
     K8s-->>C: watch status
-    C->>K8s: 更新 InferenceDeployment phase=Ready
+    C->>K8s: 更新 InferenceDeployment phase Ready
     K8s-->>S: GET /api/v1/deployments
     S-->>UI: 展示 Ready
     UI-->>U: 部署完成 可对话
-    U->>R: POST /v1/chat/completions model=...
+    U->>R: POST /v1/chat/completions model ...
     R->>P: 转发到 Pod :8000
     P-->>R: 流式返回 token
     R-->>U: SSE 流式响应
@@ -242,9 +242,9 @@ sequenceDiagram
     participant T as 训练 Pod
     participant I as 推理 Pod
 
-    Note over T: 训练任务占满 GPU 队列=train-queue 优先级=低
-    U->>K: 部署新推理模型 priority=infer-online queue=infer-queue
-    K->>K8s: 创建 ModelServing 副本=2
+    Note over T: 训练任务占满 GPU 队列 train-queue 优先级 低
+    U->>K: 部署新推理模型 priority infer-online queue infer-queue
+    K->>K8s: 创建 ModelServing 副本 2
     K8s-->>VS: watch 新 PodGroup
     VS->>VS: 队列配额检查 infer-queue 权重高但无空闲卡
     VS->>VS: 触发抢占策略 选择 train-queue 低优任务
@@ -252,7 +252,7 @@ sequenceDiagram
     K8s-->>T: SIGTERM 优雅退出 checkpoint 保存
     T-->>K8s: Pod 终止
     K8s-->>VS: 资源释放
-    VS->>K8s: bind 推理 Pod → 空闲节点
+    VS->>K8s: bind 推理 Pod  to  空闲节点
     K8s-->>I: kubelet 启动 vLLM
     I-->>K8s: Ready
     K8s-->>K: InferenceDeployment Ready
