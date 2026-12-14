@@ -463,7 +463,174 @@
     </ul>
   </div>
 
-  <h2>9. 总结</h2>
+  <h2>9. 生产部署形态：控制面 / 数据面分离</h2>
+  <div class="card">
+    <p>所有控制组件（Kthena Controller / Router、Volcano、Kaldera、K8s 控制面）都是纯 CPU 服务，常驻在管理节点。GPU 节点只跑 kubelet 和推理/训练 Pod。点击图可放大。</p>
+    <div class="diagram diagram-clickable" onclick="zoomDiagram('deploy')">
+      <svg id="svg-deploy" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="grad-ctrl" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#34d399" stop-opacity="0.12"/>
+            <stop offset="100%" stop-color="#34d399" stop-opacity="0.04"/>
+          </linearGradient>
+          <linearGradient id="grad-lb" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15"/>
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.05"/>
+          </linearGradient>
+          <linearGradient id="grad-gpu" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#6366f1" stop-opacity="0.12"/>
+            <stop offset="100%" stop-color="#6366f1" stop-opacity="0.04"/>
+          </linearGradient>
+          <linearGradient id="grad-train2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fb923c" stop-opacity="0.12"/>
+            <stop offset="100%" stop-color="#fb923c" stop-opacity="0.04"/>
+          </linearGradient>
+          <marker id="arr3" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+          </marker>
+        </defs>
+
+        <!-- Users -->
+        <rect x="350" y="20" width="200" height="45" rx="10" fill="var(--panel)" stroke="var(--border)" stroke-width="1.5"/>
+        <text x="450" y="48" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">👤 用户 / 算法工程师</text>
+
+        <!-- LB -->
+        <rect x="350" y="85" width="200" height="40" rx="8" fill="url(#grad-lb)" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="450" y="110" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="600">LoadBalancer / Ingress</text>
+
+        <line x1="450" y1="65" x2="450" y2="85" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr3)"/>
+
+        <!-- Control Plane Zone -->
+        <rect x="40" y="140" width="400" height="380" rx="14" fill="url(#grad-ctrl)" stroke="#34d399" stroke-width="2"/>
+        <text x="60" y="168" fill="#34d399" font-size="14" font-weight="700">🎯 控制面节点（纯 CPU，常驻）</text>
+
+        <!-- Control plane nodes -->
+        <rect x="60" y="185" width="360" height="90" rx="10" fill="var(--card)" stroke="var(--border)"/>
+        <text x="75" y="208" fill="var(--text)" font-size="11" font-weight="600">控制面节点 A (2C4G)</text>
+        <rect x="70" y="218" width="80" height="24" rx="5" fill="rgba(99,102,241,0.15)"/>
+        <text x="110" y="234" text-anchor="middle" fill="#a5b4fc" font-size="9">kube-apiserver</text>
+        <rect x="158" y="218" width="70" height="24" rx="5" fill="rgba(99,102,241,0.15)"/>
+        <text x="193" y="234" text-anchor="middle" fill="#a5b4fc" font-size="9">etcd</text>
+        <rect x="236" y="218" width="80" height="24" rx="5" fill="rgba(56,189,248,0.15)"/>
+        <text x="276" y="234" text-anchor="middle" fill="#7dd3fc" font-size="9">kthena-router</text>
+        <rect x="324" y="218" width="80" height="24" rx="5" fill="rgba(52,211,153,0.15)"/>
+        <text x="364" y="234" text-anchor="middle" fill="#6ee7b7" font-size="9">kaldera-server</text>
+        <rect x="70" y="248" width="100" height="22" rx="5" fill="rgba(139,92,246,0.12)"/>
+        <text x="120" y="263" text-anchor="middle" fill="#a78bfa" font-size="9">volcano-scheduler</text>
+        <rect x="178" y="248" width="100" height="22" rx="5" fill="rgba(139,92,246,0.12)"/>
+        <text x="228" y="263" text-anchor="middle" fill="#a78bfa" font-size="9">volcano-controllers</text>
+        <rect x="286" y="248" width="118" height="22" rx="5" fill="rgba(56,189,248,0.12)"/>
+        <text x="345" y="263" text-anchor="middle" fill="#7dd3fc" font-size="9">kthena-controller</text>
+
+        <rect x="60" y="290" width="360" height="90" rx="10" fill="var(--card)" stroke="var(--border)"/>
+        <text x="75" y="313" fill="var(--text)" font-size="11" font-weight="600">控制面节点 B (2C4G) — 高可用副本</text>
+        <rect x="70" y="323" width="80" height="24" rx="5" fill="rgba(99,102,241,0.15)"/>
+        <text x="110" y="339" text-anchor="middle" fill="#a5b4fc" font-size="9">kube-apiserver</text>
+        <rect x="158" y="323" width="70" height="24" rx="5" fill="rgba(99,102,241,0.15)"/>
+        <text x="193" y="339" text-anchor="middle" fill="#a5b4fc" font-size="9">etcd</text>
+        <rect x="236" y="323" width="80" height="24" rx="5" fill="rgba(56,189,248,0.15)"/>
+        <text x="276" y="339" text-anchor="middle" fill="#7dd3fc" font-size="9">kthena-router</text>
+        <rect x="324" y="323" width="80" height="24" rx="5" fill="rgba(52,211,153,0.15)"/>
+        <text x="364" y="339" text-anchor="middle" fill="#6ee7b7" font-size="9">kaldera-server</text>
+
+        <!-- Optional: monitoring -->
+        <rect x="60" y="395" width="360" height="60" rx="10" fill="var(--card)" stroke="var(--border)"/>
+        <text x="75" y="418" fill="var(--text)" font-size="11" font-weight="600">监控节点（可选）</text>
+        <rect x="70" y="428" width="80" height="22" rx="5" fill="rgba(251,146,60,0.12)"/>
+        <text x="110" y="443" text-anchor="middle" fill="#fdba74" font-size="9">Prometheus</text>
+        <rect x="158" y="428" width="70" height="22" rx="5" fill="rgba(251,146,60,0.12)"/>
+        <text x="193" y="443" text-anchor="middle" fill="#fdba74" font-size="9">Grafana</text>
+        <rect x="236" y="428" width="80" height="22" rx="5" fill="rgba(251,146,60,0.12)"/>
+        <text x="276" y="443" text-anchor="middle" fill="#fdba74" font-size="9">DCGM Exporter</text>
+
+        <!-- Arrows from control plane to data plane -->
+        <line x1="440" y1="250" x2="480" y2="250" stroke="#64748b" stroke-width="2" marker-end="url(#arr3)"/>
+        <text x="460" y="242" text-anchor="middle" fill="var(--faint)" font-size="9">调度/CRD</text>
+
+        <line x1="440" y1="350" x2="480" y2="350" stroke="#64748b" stroke-width="2" marker-end="url(#arr3)"/>
+        <text x="460" y="342" text-anchor="middle" fill="var(--faint)" font-size="9">路由转发</text>
+
+        <!-- Data Plane Zone -->
+        <rect x="480" y="140" width="380" height="380" rx="14" fill="url(#grad-gpu)" stroke="#6366f1" stroke-width="2"/>
+        <text x="500" y="168" fill="#818cf8" font-size="14" font-weight="700">🖥️ GPU 数据面（动态调度）</text>
+
+        <!-- GPU Node 1 -->
+        <rect x="500" y="185" width="340" height="100" rx="10" fill="var(--card)" stroke="var(--border)"/>
+        <text x="515" y="208" fill="var(--text)" font-size="11" font-weight="600">GPU 节点 1 · 8×RTX PRO 5000</text>
+        <rect x="510" y="218" width="70" height="24" rx="5" fill="rgba(99,102,241,0.2)"/>
+        <text x="545" y="234" text-anchor="middle" fill="#a5b4fc" font-size="9">vLLM Pod</text>
+        <rect x="588" y="218" width="70" height="24" rx="5" fill="rgba(99,102,241,0.2)"/>
+        <text x="623" y="234" text-anchor="middle" fill="#a5b4fc" font-size="9">vLLM Pod</text>
+        <rect x="666" y="218" width="70" height="24" rx="5" fill="rgba(251,146,60,0.2)"/>
+        <text x="701" y="234" text-anchor="middle" fill="#fdba74" font-size="9">训练 Pod</text>
+        <rect x="744" y="218" width="70" height="24" rx="5" fill="rgba(100,116,139,0.2)"/>
+        <text x="779" y="234" text-anchor="middle" fill="#94a3b8" font-size="9">空闲</text>
+        <text x="515" y="265" fill="var(--faint)" font-size="9">kubelet + nvidia-device-plugin</text>
+
+        <!-- GPU Node 2 -->
+        <rect x="500" y="300" width="340" height="100" rx="10" fill="var(--card)" stroke="var(--border)"/>
+        <text x="515" y="323" fill="var(--text)" font-size="11" font-weight="600">GPU 节点 2 · 8×H800</text>
+        <rect x="510" y="333" width="70" height="24" rx="5" fill="rgba(99,102,241,0.2)"/>
+        <text x="545" y="349" text-anchor="middle" fill="#a5b4fc" font-size="9">vLLM Pod</text>
+        <rect x="588" y="333" width="70" height="24" rx="5" fill="rgba(99,102,241,0.2)"/>
+        <text x="623" y="349" text-anchor="middle" fill="#a5b4fc" font-size="9">vLLM Pod</text>
+        <rect x="666" y="333" width="70" height="24" rx="5" fill="rgba(99,102,241,0.2)"/>
+        <text x="701" y="349" text-anchor="middle" fill="#a5b4fc" font-size="9">vLLM Pod</text>
+        <rect x="744" y="333" width="70" height="24" rx="5" fill="rgba(251,146,60,0.2)"/>
+        <text x="779" y="349" text-anchor="middle" fill="#fdba74" font-size="9">训练 Pod</text>
+        <text x="515" y="380" fill="var(--faint)" font-size="9">多机 TP/PP 跨节点</text>
+
+        <!-- GPU Node N -->
+        <rect x="500" y="415" width="340" height="60" rx="10" fill="var(--card)" stroke="var(--border)"/>
+        <text x="515" y="438" fill="var(--text)" font-size="11" font-weight="600">GPU 节点 N · …</text>
+        <text x="515" y="460" fill="var(--faint)" font-size="9">按需加入/退出，Volcano 统一调度</text>
+
+        <!-- Flow labels -->
+        <line x1="276" y1="185" x2="276" y2="140" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4"/>
+        <text x="276" y="135" text-anchor="middle" fill="#7dd3fc" font-size="9">推理请求</text>
+
+        <line x1="545" y1="185" x2="545" y2="140" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4"/>
+        <text x="545" y="135" text-anchor="middle" fill="#a5b4fc" font-size="9">路由 → Pod</text>
+      </svg>
+    </div>
+    <div class="zoom-hint">点击图可放大 🔍</div>
+
+    <h3>控制面节点（纯 CPU，常驻）</h3>
+    <table>
+      <thead>
+        <tr><th>组件</th><th>资源需求</th><th>副本数</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>kube-apiserver + etcd</td><td>2C4G</td><td>2+ (HA)</td><td>K8s 控制面，可复用现有集群</td></tr>
+        <tr><td>Kthena Router</td><td>0.5C 512Mi</td><td>2+ (LB 后)</td><td>推理流量入口，无状态，水平扩展</td></tr>
+        <tr><td>Kthena Controller</td><td>0.1C 200Mi</td><td>1 (选主)</td><td>watch CRD，创建/更新 Pod</td></tr>
+        <tr><td>Volcano Scheduler</td><td>0.2C 300Mi</td><td>1 (选主)</td><td>Gang 调度、抢占决策</td></tr>
+        <tr><td>Volcano Controllers</td><td>0.1C 200Mi</td><td>1 (选主)</td><td>PodGroup、Queue 生命周期管理</td></tr>
+        <tr><td>Kaldera Server</td><td>0.05C 100Mi</td><td>1+</td><td>UI + REST API</td></tr>
+        <tr><td>Kaldera Controller</td><td>0.05C 100Mi</td><td>1 (选主)</td><td>InferenceDeployment reconcile</td></tr>
+        <tr><td>Prometheus + Grafana</td><td>1C 2G</td><td>1</td><td>可选，监控用</td></tr>
+      </tbody>
+    </table>
+
+    <h3>GPU 数据面节点（动态）</h3>
+    <table>
+      <thead>
+        <tr><th>组件</th><th>安装方式</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>kubelet + containerd</td><td>系统服务 / K3s agent</td><td>标准 K8s 节点 agent</td></tr>
+        <tr><td>nvidia-device-plugin</td><td>DaemonSet</td><td>上报 <code>nvidia.com/gpu</code> 资源</td></tr>
+        <tr><td>vLLM / SGLang Pod</td><td>由 ModelServing 创建</td><td>按需调度，不占节点固定资源</td></tr>
+        <tr><td>训练 Pod</td><td>Volcano Job</td><td>与推理共享 GPU 池，可被抢占</td></tr>
+      </tbody>
+    </table>
+
+    <div class="note">
+      <strong>关键原则：</strong>GPU 数据面节点上<strong>没有 Kaldera/Kthena/Volcano 的常驻组件</strong>。所有"聪明"的决策（调度、路由、编排）都在控制面完成；数据面只负责执行（kubelet 拉 Pod、device-plugin 报资源）。
+    </div>
+  </div>
+
+  <h2>10. 总结</h2>
   <div class="card">
     <p style="font-size:15px;">
       <span class="tag tag-volcano">Volcano</span> 是底盘，负责把成组的 Pod 按资源约束、队列配额、拓扑要求放到 GPU 节点上。<br><br>
