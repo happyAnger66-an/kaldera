@@ -451,7 +451,33 @@
     <h3>7.4 队列与优先级</h3>
     <p>Kaldera 的 <code>placement.queue</code> 和 <code>priorityClassName</code> 透传到 ModelServing → PodGroup，让 Volcano 做队列配额管理和跨队列抢占。</p>
 
-    <h3>7.5 Kthena Router 的特殊权限（部署必须）</h3>
+    <h3>7.5 SMG 网关（可选上游）</h3>
+    <p>SMG（Shepherd Model Gateway）是独立的企业级 LLM 网关，可作为 Kthena Router 的上游，提供认证、审计、跨集群路由。当前 5000pro 已部署：</p>
+    <pre style="background:var(--panel); padding:14px; border-radius:8px; overflow-x:auto; font-size:13px;"><code># SMG 容器运行在控制面节点，host 网络
+$ docker ps | grep smg
+smg-gateway   lightseekorg/smg:latest   Up   0.0.0.0:30000->30000
+
+# SMG 直接代理到 vLLM Pod（绕过 Kthena Router）
+$ curl http://10.134.88.161:30000/v1/chat/completions \
+  -d '{"model":"Qwen/Qwen3-0.6B", "messages":[...]}'</code></pre>
+    <p>SMG 与 Kthena Router 的对比：</p>
+    <table>
+      <thead>
+        <tr><th>维度</th><th>Kthena Router</th><th>SMG</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>定位</td><td>K8s 模型路由（modelName → Pod）</td><td>企业级 LLM 网关</td></tr>
+        <tr><td>服务发现</td><td>Watch K8s Pod（label selector）</td><td>静态配置 / K8s service discovery / Consul</td></tr>
+        <tr><td>KV Cache 亲和</td><td>prefix-cache 插件</td><td>radix tree 追踪，更精细</td></tr>
+        <tr><td>PD 分离</td><td>不支持</td><td>支持 Prefill/Decode 分离路由</td></tr>
+        <tr><td>云厂商代理</td><td>不支持</td><td>OpenAI / Anthropic / Gemini / xAI</td></tr>
+        <tr><td>认证</td><td>简单 API Key</td><td>OIDC + API Key + WASM 插件</td></tr>
+        <tr><td>与 Kaldera 集成</td><td>原生（ModelServing 生命周期）</td><td>旁路或上游，需额外注册模型</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;"><strong>推荐用法</strong>：SMG 作为<strong>可选的上游网关</strong>，处理认证、审计、跨集群路由；Kthena Router 保持模型路由职责。两者不冲突，可独立扩缩。</p>
+
+    <h3>7.6 Kthena Router 的特殊权限（部署必须）</h3>
     <p>Router 不是普通反向代理，它需要<strong>直接 watch K8s Pods</strong>来实现智能路由（KV cache 亲和、least-request、GPU 负载感知）。部署时必须确保 Router 的 ServiceAccount 有以下 RBAC 权限：</p>
     <table>
       <thead>
