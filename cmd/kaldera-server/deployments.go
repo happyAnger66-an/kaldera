@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -32,6 +33,35 @@ type deploymentSummary struct {
 	Desired   int32  `json:"desired"`
 	Endpoint  string `json:"endpoint,omitempty"`
 	Age       string `json:"age"`
+}
+
+// sanitizeName converts a model id or name into a valid DNS-1035 label.
+// "qwen3-0.6b" -> "qwen3-0-6b", "Qwen/Qwen3-0.6B" -> "qwen-qwen3-0-6b"
+func sanitizeName(s string) string {
+	s = strings.ToLower(s)
+	var b strings.Builder
+	for _, c := range s {
+		switch {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9':
+			b.WriteRune(c)
+		case c == '-', c == '/', c == '_', c == '.', c == ' ':
+			b.WriteByte('-')
+		}
+	}
+	out := b.String()
+	// collapse dashes, trim leading/trailing dashes
+	for strings.Contains(out, "--") {
+		out = strings.ReplaceAll(out, "--", "-")
+	}
+	out = strings.Trim(out, "-")
+	// must start with a letter
+	if out != "" && (out[0] < 'a' || out[0] > 'z') {
+		out = "m" + out
+	}
+	if out == "" {
+		out = "unnamed"
+	}
+	return out
 }
 
 func (h *deploymentsHandler) list(w http.ResponseWriter) {
@@ -87,6 +117,9 @@ func (h *deploymentsHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name, modelName, modelURI are required"})
 		return
 	}
+	// K8s resource names must be DNS-1035: lowercase alphanumeric or '-', start
+	// with a letter, end with alphanumeric. Sanitize the deployment name.
+	req.Name = sanitizeName(req.Name)
 	if req.Namespace == "" {
 		req.Namespace = "default"
 	}
