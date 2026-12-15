@@ -47,16 +47,6 @@ func newChatProxy(base string, dyn dynamic.Interface) *chatProxy {
 	}
 }
 
-// modelsHandler lists chat-capable models: the ModelRoute modelNames in the
-// cluster when reachable, else the static fallback list.
-func (c *chatProxy) modelsHandler(w http.ResponseWriter, _ *http.Request) {
-	if models, err := c.routeModels(); err == nil && len(models) > 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"models": models, "source": "cluster"})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"models": c.staticModels, "source": "static"})
-}
-
 // routeModels returns the modelName of every ModelRoute in the cluster.
 func (c *chatProxy) routeModels() ([]string, error) {
 	if c.dyn == nil {
@@ -75,17 +65,25 @@ func (c *chatProxy) routeModels() ([]string, error) {
 	return out, nil
 }
 
-// completionsHandler forwards the request body verbatim to the router's
-// /v1/chat/completions and streams the response back. No auth is added; the
-// PoC router on the lab cluster is unauthenticated.
+// completionsHandler forwards the request body to the configured endpoint's
+// /v1/chat/completions and streams the response back. The endpoint can be
+// overridden per-request via the X-Chat-Endpoint header (or the endpoint is
+// baked into the request URL path by the client).
 func (c *chatProxy) completionsHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost,
-		c.base+"/v1/chat/completions", bytes.NewReader(body))
+
+	// Allow per-request endpoint override (for custom SMG / external endpoints).
+	target := c.base
+	if ep := r.Header.Get("X-Chat-Endpoint"); ep != "" {
+		target = strings.TrimRight(ep, "/")
+	}
+	url := target + "/v1/chat/completions"
+
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
@@ -94,7 +92,7 @@ func (c *chatProxy) completionsHandler(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := c.client.Do(req)
 	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "router unreachable: " + err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "endpoint unreachable: " + err.Error()})
 		return
 	}
 	defer resp.Body.Close()
@@ -122,6 +120,36 @@ func (c *chatProxy) completionsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, _ = io.Copy(w, resp.Body)
+}
+
+// modelsHandler lists chat-capable models. When the client provides a custom
+// endpoint via X-Chat-Endpoint, we proxy to that endpoint's /v1/models;
+// otherwise we return the cluster's ModelRoute modelNames (or static fallback).
+func (c *chatProxy) modelsHandler(w http.ResponseWriter, r *http.Request) {
+	if ep := r.Header.Get("X-Chat-Endpoint"); ep != "" {
+		target := strings.TrimRight(ep, "/") + "/v1/models"
+		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		resp, err := c.client.Do(req)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "endpoint unreachable: " + err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+		return
+	}
+
+	if models, err := c.routeModels(); err == nil && len(models) > 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"models": models, "source": "cluster"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"models": c.staticModels, "source": "static"})
 }
 
 // chatPageHandler serves the embedded chat UI at /chat.

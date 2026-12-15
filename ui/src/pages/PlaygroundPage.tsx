@@ -1,32 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Input, Select, Spin } from 'antd';
-import { ClearOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
+import { Avatar, Button, Input, Select, Spin, Tooltip } from 'antd';
+import { ClearOutlined, LinkOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import { useTheme } from '../theme';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
 interface ModelList { models: string[]; source?: string }
 
+const DEFAULT_ENDPOINT = ''; // empty means use local proxy
+
 export default function PlaygroundPage() {
   const { mode } = useTheme();
   const dark = mode === 'dark';
+  const [endpoint, setEndpoint] = useState(() => localStorage.getItem('kaldera-chat-endpoint') || DEFAULT_ENDPOINT);
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState<string>('');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [streaming, setStreaming] = useState('');
+  const [loadingModels, setLoadingModels] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Resolve the base URL: empty = local proxy, otherwise user-provided endpoint
+  const apiBase = endpoint.trim() || '/api/v1/chat';
+
   useEffect(() => {
-    fetch('/api/v1/chat/models')
+    localStorage.setItem('kaldera-chat-endpoint', endpoint);
+    setLoadingModels(true);
+    const headers: Record<string, string> = {};
+    if (endpoint.trim()) headers['X-Chat-Endpoint'] = endpoint.trim();
+    fetch(`${apiBase}/models`, { headers })
       .then((r) => r.json())
       .then((d: ModelList) => {
         setModels(d.models || []);
         if (d.models && d.models.length) setModel(d.models[0]);
+        setLoadingModels(false);
       })
-      .catch(() => setModels([]));
-  }, []);
+      .catch(() => { setModels([]); setLoadingModels(false); });
+  }, [endpoint]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -41,9 +53,11 @@ export default function PlaygroundPage() {
     setBusy(true);
     setStreaming('');
     try {
-      const resp = await fetch('/api/v1/chat/completions', {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (endpoint.trim()) headers['X-Chat-Endpoint'] = endpoint.trim();
+      const resp = await fetch(`${apiBase}/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ model, messages: history, stream: true, max_tokens: 1024 }),
       });
       if (!resp.ok) throw new Error(`${resp.status} ${await resp.text()}`);
@@ -113,17 +127,28 @@ export default function PlaygroundPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 132px)', maxWidth: 920, margin: '0 auto' }}>
       {/* header bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+        <Tooltip title="推理 API 地址，留空使用本集群代理">
+          <Input
+            prefix={<LinkOutlined />}
+            placeholder="Endpoint (默认: 本集群)"
+            value={endpoint}
+            onChange={(e) => setEndpoint(e.target.value)}
+            style={{ width: 280, fontSize: 12 }}
+            allowClear
+          />
+        </Tooltip>
         <Select
           value={model || undefined}
           placeholder="选择模型"
           onChange={setModel}
-          style={{ minWidth: 240 }}
+          loading={loadingModels}
+          style={{ minWidth: 220 }}
           options={models.map((m) => ({ value: m, label: m }))}
-          notFoundContent={models.length ? null : <Spin size="small" />}
+          notFoundContent={loadingModels ? <Spin size="small" /> : '无模型'}
         />
         <span style={{ fontSize: 12, color: 'var(--kd-faint)' }}>
-          {models.length ? `${models.length} 个可对话模型 · 经 Kthena router` : '未发现模型'}
+          {endpoint ? '自定义端点' : models.length ? `${models.length} 个模型` : '未发现模型'}
         </span>
         <Button
           icon={<ClearOutlined />}
