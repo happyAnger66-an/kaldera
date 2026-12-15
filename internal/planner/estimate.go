@@ -12,14 +12,14 @@ const giB = 1 << 30
 
 // ModelArch holds the fields of a HuggingFace config.json that drive memory use.
 type ModelArch struct {
-	NumLayers         int   `json:"numLayers"`
-	HiddenSize        int   `json:"hiddenSize"`
-	NumAttentionHeads int   `json:"numAttentionHeads"`
-	NumKVHeads        int   `json:"numKVHeads"`
-	HeadDim           int   `json:"headDim,omitempty"`
-	KVLoraRank        int   `json:"kvLoraRank,omitempty"`
-	QKRopeHeadDim     int   `json:"qkRopeHeadDim,omitempty"`
-	TotalParams       int64 `json:"totalParams"`
+	NumLayers         int   `json:"numLayers" yaml:"numLayers"`
+	HiddenSize        int   `json:"hiddenSize" yaml:"hiddenSize"`
+	NumAttentionHeads int   `json:"numAttentionHeads" yaml:"numAttentionHeads"`
+	NumKVHeads        int   `json:"numKVHeads" yaml:"numKVHeads"`
+	HeadDim           int   `json:"headDim,omitempty" yaml:"headDim,omitempty"`
+	KVLoraRank        int   `json:"kvLoraRank,omitempty" yaml:"kvLoraRank,omitempty"`
+	QKRopeHeadDim     int   `json:"qkRopeHeadDim,omitempty" yaml:"qkRopeHeadDim,omitempty"`
+	TotalParams       int64 `json:"totalParams" yaml:"totalParams"`
 }
 
 // IsMLA reports whether the model uses multi-head latent attention (DeepSeek V2/V3 style).
