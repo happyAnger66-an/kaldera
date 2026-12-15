@@ -5,7 +5,11 @@ import { useTheme } from '../theme';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
-interface ModelList { models: string[]; source?: string }
+interface ModelList {
+  models?: string[];           // Kaldera proxy format
+  data?: { id: string }[];     // OpenAI standard format
+  source?: string;
+}
 
 const DEFAULT_ENDPOINT = ''; // empty means use local proxy
 
@@ -34,8 +38,10 @@ export default function PlaygroundPage() {
     fetch(`${apiBase}/models`, { headers })
       .then((r) => r.json())
       .then((d: ModelList) => {
-        setModels(d.models || []);
-        if (d.models && d.models.length) setModel(d.models[0]);
+        // Handle both Kaldera proxy format {models: [...]} and OpenAI format {data: [{id}]}
+        const list = d.models || (d.data || []).map((m) => m.id);
+        setModels(list);
+        if (list.length) setModel(list[0]);
         setLoadingModels(false);
       })
       .catch(() => { setModels([]); setLoadingModels(false); });
