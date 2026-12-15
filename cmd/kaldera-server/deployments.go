@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -16,7 +17,7 @@ var inferenceDeploymentGVR = schema.GroupVersionResource{
 	Resource: "inferencedeployments",
 }
 
-// deploymentsHandler serves the live InferenceDeployment list.
+// deploymentsHandler serves the live InferenceDeployment list and creates new ones.
 type deploymentsHandler struct {
 	dyn dynamic.Interface
 }
@@ -59,4 +60,84 @@ func summarize(u *unstructured.Unstructured) deploymentSummary {
 		s.Age = metav1.Now().Sub(t.Time).Round(0).String()
 	}
 	return s
+}
+
+// createRequest is the body for POST /api/v1/deployments.
+type createRequest struct {
+	Name              string `json:"name"`
+	Namespace         string `json:"namespace"`
+	ModelName         string `json:"modelName"`
+	ModelURI          string `json:"modelURI"`
+	DType             string `json:"dtype"`
+	Engine            string `json:"engine"`
+	MaxContextLen     int    `json:"maxContextLen"`
+	TargetConcurrency int    `json:"targetConcurrency"`
+	TensorParallel    int    `json:"tensorParallel"`
+	GPUProduct        string `json:"gpuProduct"`
+}
+
+// create builds an InferenceDeployment CR from the request and applies it.
+func (h *deploymentsHandler) create(w http.ResponseWriter, r *http.Request) {
+	var req createRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.Name == "" || req.ModelName == "" || req.ModelURI == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name, modelName, modelURI are required"})
+		return
+	}
+	if req.Namespace == "" {
+		req.Namespace = "default"
+	}
+	if req.DType == "" {
+		req.DType = "bf16"
+	}
+	if req.Engine == "" {
+		req.Engine = "vllm"
+	}
+
+	obj := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "kaldera.io/v1alpha1",
+		"kind":       "InferenceDeployment",
+		"metadata": map[string]any{
+			"name":      req.Name,
+			"namespace": req.Namespace,
+		},
+		"spec": map[string]any{
+			"model": map[string]any{
+				"name":   req.ModelName,
+				"source": map[string]any{"uri": req.ModelURI},
+				"dtype":  req.DType,
+			},
+			"engine": map[string]any{
+				"type": req.Engine,
+			},
+			"serving": map[string]any{
+				"maxContextLen":     req.MaxContextLen,
+				"targetConcurrency": req.TargetConcurrency,
+				"mode":              "aggregated",
+				"replicas":          map[string]any{"min": 1, "max": 1},
+			},
+			"placement": map[string]any{
+				"queue":       "default",
+				"acquireMode": "direct",
+				"gpuProducts": []string{req.GPUProduct},
+			},
+			"route": map[string]any{
+				"enabled": true,
+			},
+		},
+	}}
+
+	created, err := h.dyn.Resource(inferenceDeploymentGVR).Namespace(req.Namespace).Create(context.Background(), obj, metav1.CreateOptions{})
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"name":      created.GetName(),
+		"namespace": created.GetNamespace(),
+		"uid":       created.GetUID(),
+	})
 }

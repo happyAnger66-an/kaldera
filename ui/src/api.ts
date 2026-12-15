@@ -140,3 +140,29 @@ export async function fetchCatalog(): Promise<CatalogModel[]> {
   const d = (await resp.json()) as { models: CatalogModel[] };
   return d.models || [];
 }
+
+export interface CreateDeploymentRequest {
+  name: string;
+  namespace?: string;
+  modelName: string;
+  modelURI: string;
+  dtype?: string;
+  engine?: string;
+  maxContextLen: number;
+  targetConcurrency: number;
+  tensorParallel: number;
+  gpuProduct: string;
+}
+
+export async function createDeployment(req: CreateDeploymentRequest): Promise<{ name: string; namespace: string; uid: string }> {
+  const resp = await fetch('/api/v1/deployments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+  if (!resp.ok) {
+    const body = await resp.text();
+    throw new Error(`deploy failed: ${resp.status} ${body}`);
+  }
+  return (await resp.json()) as { name: string; namespace: string; uid: string };
+}

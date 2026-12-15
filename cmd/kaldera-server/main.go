@@ -97,6 +97,13 @@ func main() {
 		}
 		deployments.list(w)
 	})
+	mux.HandleFunc("POST /api/v1/deployments", func(w http.ResponseWriter, r *http.Request) {
+		if deployments == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no cluster configured"})
+			return
+		}
+		deployments.create(w, r)
+	})
 	if *docsDir != "" {
 		mux.Handle("GET /docs/", http.StripPrefix("/docs/", http.FileServer(http.Dir(*docsDir))))
 	}

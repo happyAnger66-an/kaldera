@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Col, Form, InputNumber, Row, Select, Steps, Table, Tag, Typography, message, Spin } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { estimate, fetchCatalog, type CatalogModel, type Estimate } from '../api';
+import { estimate, fetchCatalog, createDeployment, type CatalogModel, type Estimate } from '../api';
 
 interface PlanRow {
   tp: number;
@@ -24,6 +24,8 @@ export default function DeployWizardPage() {
   const [tp, setTp] = useState(1);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [evaluating, setEvaluating] = useState(false);
+  const [deploying, setDeploying] = useState(false);
+  const [deployed, setDeployed] = useState<string | null>(null);
 
   useEffect(() => {
     fetchCatalog()
@@ -44,6 +46,30 @@ export default function DeployWizardPage() {
       setConcurrency(model.deploy.targetConcurrency);
     }
   }, [model]);
+
+  async function runDeploy() {
+    if (!model) return;
+    setDeploying(true);
+    try {
+      const res = await createDeployment({
+        name: model.id,
+        modelName: model.name,
+        modelURI: `local://${model.deploy.weightPath}`,
+        dtype: model.deploy.dtype,
+        engine: model.deploy.engine,
+        maxContextLen,
+        targetConcurrency: concurrency,
+        tensorParallel: tp,
+        gpuProduct: model.deploy.gpuProduct,
+      });
+      setDeployed(res.name);
+      message.success(`已创建 InferenceDeployment ${res.namespace}/${res.name}，跳转到部署列表…`);
+      setTimeout(() => { window.location.href = '/deployments'; }, 1500);
+    } catch (e) {
+      message.error(`部署失败: ${(e as Error).message}`);
+    }
+    setDeploying(false);
+  }
 
   async function runEstimate() {
     if (!model) return;
@@ -216,9 +242,19 @@ spec:
                 <p><strong>引擎：</strong>{model.deploy.engine} · {model.deploy.dtype}</p>
                 <p><strong>方案：</strong>TP{tp} · {model.deploy.gpuProduct}</p>
                 <p><strong>SLA：</strong>ctx={maxContextLen} · 并发={concurrency}</p>
-                <Button type="primary" disabled title="自动创建 CR 待接入">
-                  一键部署（待接入）
-                </Button>
+                {deployed ? (
+                  <Alert type="success" showIcon message={`已创建 ${deployed}`} />
+                ) : (
+                  <Button
+                    type="primary"
+                    loading={deploying}
+                    disabled={!plans.some((p) => p.est?.fits)}
+                    onClick={runDeploy}
+                    style={{ background: 'linear-gradient(135deg,#6366f1,#38bdf8)', border: 'none', fontWeight: 600 }}
+                  >
+                    一键部署
+                  </Button>
+                )}
               </Card>
             </Col>
           </Row>
