@@ -22,8 +22,9 @@ export default function PlaygroundPage() {
   const [loadingModels, setLoadingModels] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Resolve the base URL: empty = local proxy, otherwise user-provided endpoint
-  const apiBase = endpoint.trim() || '/api/v1/chat';
+  // Always use the local proxy; the endpoint is passed via header so the
+  // browser never talks to an external origin directly (avoids CORS).
+  const apiBase = '/api/v1/chat';
 
   useEffect(() => {
     localStorage.setItem('kaldera-chat-endpoint', endpoint);
