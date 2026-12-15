@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Input, Select, Spin, Tooltip } from 'antd';
+import { Avatar, Button, Input, Select, Spin, Tooltip, Segmented } from 'antd';
 import { ClearOutlined, LinkOutlined, RobotOutlined, SendOutlined, UserOutlined } from '@ant-design/icons';
 import { useTheme } from '../theme';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 
 interface Msg { role: 'user' | 'assistant'; content: string }
 
@@ -17,6 +22,7 @@ export default function PlaygroundPage() {
   const { mode } = useTheme();
   const dark = mode === 'dark';
   const [endpoint, setEndpoint] = useState(() => localStorage.getItem('kaldera-chat-endpoint') || DEFAULT_ENDPOINT);
+  const [renderMd, setRenderMd] = useState(() => localStorage.getItem('kaldera-chat-md') !== 'false');
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState<string>('');
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -46,6 +52,10 @@ export default function PlaygroundPage() {
       })
       .catch(() => { setModels([]); setLoadingModels(false); });
   }, [endpoint]);
+
+  useEffect(() => {
+    localStorage.setItem('kaldera-chat-md', String(renderMd));
+  }, [renderMd]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -101,6 +111,61 @@ export default function PlaygroundPage() {
     setBusy(false);
   };
 
+  const renderContent = (text: string) => {
+    if (!renderMd) return <span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>;
+    return (
+      <div className="md-body" style={{ fontSize: 14, lineHeight: 1.65 }}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={[rehypeKatex]}
+          components={{
+            p: ({ children }) => <p style={{ margin: '0 0 8px' }}>{children}</p>,
+            h1: ({ children }) => <h3 style={{ margin: '16px 0 8px', fontSize: 18, fontWeight: 700 }}>{children}</h3>,
+            h2: ({ children }) => <h4 style={{ margin: '14px 0 6px', fontSize: 16, fontWeight: 600 }}>{children}</h4>,
+            h3: ({ children }) => <h5 style={{ margin: '12px 0 4px', fontSize: 14, fontWeight: 600 }}>{children}</h5>,
+            ul: ({ children }) => <ul style={{ margin: '4px 0', paddingLeft: 20 }}>{children}</ul>,
+            ol: ({ children }) => <ol style={{ margin: '4px 0', paddingLeft: 20 }}>{children}</ol>,
+            li: ({ children }) => <li style={{ margin: '2px 0' }}>{children}</li>,
+            code: ({ children, className }) => {
+              const isBlock = className?.includes('language-');
+              return isBlock ? (
+                <pre style={{
+                  background: dark ? '#0f172a' : '#f1f5f9', padding: 12, borderRadius: 8,
+                  overflowX: 'auto', fontSize: 13, margin: '8px 0',
+                }}><code>{children}</code></pre>
+              ) : (
+                <code style={{
+                  background: dark ? 'rgba(99,102,241,0.15)' : 'rgba(99,102,241,0.1)',
+                  padding: '2px 6px', borderRadius: 4, fontSize: 13,
+                }}>{children}</code>
+              );
+            },
+            pre: ({ children }) => <>{children}</>,
+            blockquote: ({ children }) => (
+              <blockquote style={{
+                borderLeft: '3px solid var(--kd-accent)', margin: '8px 0', padding: '4px 12px',
+                color: 'var(--kd-dim)', background: dark ? 'rgba(99,102,241,0.06)' : 'rgba(99,102,241,0.04)',
+              }}>{children}</blockquote>
+            ),
+            table: ({ children }) => (
+              <div style={{ overflowX: 'auto', margin: '8px 0' }}>
+                <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>{children}</table>
+              </div>
+            ),
+            th: ({ children }) => (
+              <th style={{ border: '1px solid var(--kd-border)', padding: '6px 10px', background: dark ? 'rgba(99,102,241,0.1)' : 'rgba(99,102,241,0.05)', fontWeight: 600 }}>{children}</th>
+            ),
+            td: ({ children }) => (
+              <td style={{ border: '1px solid var(--kd-border)', padding: '6px 10px' }}>{children}</td>
+            ),
+          }}
+        >
+          {text}
+        </ReactMarkdown>
+      </div>
+    );
+  };
+
   const bubble = (m: Msg, i: number) => {
     const isUser = m.role === 'user';
     return (
@@ -117,15 +182,15 @@ export default function PlaygroundPage() {
           }}
         />
         <div style={{
-          maxWidth: '78%', padding: '12px 16px', fontSize: 14, lineHeight: 1.65,
-          whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+          maxWidth: '78%', padding: '12px 16px',
           borderRadius: isUser ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
           background: isUser ? 'linear-gradient(135deg,#6366f1,#7c8cf8)' : 'var(--kd-card)',
           color: isUser ? '#fff' : 'var(--kd-text)',
           border: isUser ? 'none' : '1px solid var(--kd-card-border)',
           boxShadow: isUser ? '0 6px 20px rgba(99,102,241,0.35)' : 'var(--kd-shadow)',
+          wordBreak: 'break-word',
         }}>
-          {m.content}
+          {renderContent(m.content)}
         </div>
       </div>
     );
@@ -157,6 +222,17 @@ export default function PlaygroundPage() {
         <span style={{ fontSize: 12, color: 'var(--kd-faint)' }}>
           {endpoint ? '自定义端点' : models.length ? `${models.length} 个模型` : '未发现模型'}
         </span>
+        <Tooltip title="Markdown 渲染">
+          <Segmented
+            size="small"
+            options={[
+              { label: 'MD', value: 'md' },
+              { label: '文本', value: 'text' },
+            ]}
+            value={renderMd ? 'md' : 'text'}
+            onChange={(v) => setRenderMd(v === 'md')}
+          />
+        </Tooltip>
         <Button
           icon={<ClearOutlined />}
           size="small"
@@ -189,10 +265,11 @@ export default function PlaygroundPage() {
               <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
                 <Avatar size={34} icon={<RobotOutlined />} style={{ flexShrink: 0, background: 'var(--kd-card)', border: '1px solid var(--kd-card-border)', color: '#6366f1' }} />
                 <div style={{
-                  maxWidth: '78%', padding: '12px 16px', fontSize: 14, lineHeight: 1.65, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                  maxWidth: '78%', padding: '12px 16px',
                   borderRadius: '16px 16px 16px 4px', background: 'var(--kd-card)', border: '1px solid var(--kd-card-border)', color: 'var(--kd-text)',
+                  wordBreak: 'break-word',
                 }}>
-                  {streaming}
+                  {renderContent(streaming)}
                   <span style={{ display: 'inline-block', width: 8, height: 16, marginLeft: 2, background: '#6366f1', verticalAlign: 'text-bottom', animation: 'kd-pulse 1s infinite' }} />
                 </div>
               </div>
@@ -242,7 +319,7 @@ export default function PlaygroundPage() {
         </Button>
       </div>
       <div style={{ textAlign: 'center', fontSize: 11, color: 'var(--kd-faint)', marginTop: 8 }}>
-        {dark ? '深色' : '浅色'}模式 · 模型由 Volcano 调度、Kthena 编排
+        {dark ? '深色' : '浅色'}模式 · Markdown {renderMd ? '开' : '关'} · 模型由 Volcano 调度、Kthena 编排
       </div>
     </div>
   );
