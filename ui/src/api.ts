@@ -100,3 +100,43 @@ export async function listDeployments(): Promise<DeploymentSummary[]> {
   const d = (await resp.json()) as { deployments: DeploymentSummary[] };
   return d.deployments || [];
 }
+
+export interface CatalogModel {
+  id: string;
+  name: string;
+  paramsB: number;
+  topology: string;
+  attention: string;
+  contextLen: number;
+  hiddenSize: number;
+  desc: string;
+  deploy: {
+    engine: string;
+    dtype: string;
+    weightPath: string;
+    gpuProduct: string;
+    gpuMemGiB: number;
+    maxContextLen: number;
+    targetConcurrency: number;
+  };
+  arch: {
+    numLayers: number;
+    hiddenSize: number;
+    numAttentionHeads: number;
+    numKVHeads: number;
+    headDim?: number;
+    kvLoraRank?: number;
+    qkRopeHeadDim?: number;
+    totalParams: number;
+  };
+}
+
+export async function fetchCatalog(): Promise<CatalogModel[]> {
+  const resp = await fetch('/api/v1/catalog');
+  if (!resp.ok) {
+    const body = await resp.text();
+    throw new Error(`catalog failed: ${resp.status} ${body}`);
+  }
+  const d = (await resp.json()) as { models: CatalogModel[] };
+  return d.models || [];
+}

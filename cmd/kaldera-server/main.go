@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"github.com/r-infra/kaldera/api/v1alpha1"
+	"github.com/r-infra/kaldera/internal/catalog"
 	"github.com/r-infra/kaldera/internal/cluster"
 	"github.com/r-infra/kaldera/internal/deploy"
 	"github.com/r-infra/kaldera/internal/planner"
@@ -27,7 +28,16 @@ func main() {
 	docsDir := flag.String("docs-dir", "docs", "directory of docs (architecture.html etc), empty to disable")
 	routerURL := flag.String("router-url", "http://127.0.0.1:30093", "Kthena router base URL for the chat proxy")
 	kubeconfig := flag.String("kubeconfig", "", "path to kubeconfig for reading cluster model routes (optional)")
+	catalogFile := flag.String("catalog", "deploy/catalog/models.yaml", "path to model catalog YAML")
 	flag.Parse()
+
+	// Model catalog
+	cat, err := catalog.LoadFile(*catalogFile)
+	if err != nil {
+		log.Printf("catalog: %v (catalog API disabled)", err)
+	} else {
+		log.Printf("catalog: loaded %d models from %s", len(cat.Models), *catalogFile)
+	}
 
 	var dyn dynamic.Interface
 	var kube kubernetes.Interface
@@ -66,6 +76,13 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("GET /api/v1/catalog", func(w http.ResponseWriter, _ *http.Request) {
+		if cat == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "catalog not loaded"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"models": cat.Models})
 	})
 	mux.HandleFunc("POST /api/v1/estimate", handleEstimate)
 	mux.HandleFunc("POST /api/v1/plan", handlePlan)

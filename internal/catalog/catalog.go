@@ -8,19 +8,75 @@ import (
 	"os"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/r-infra/kaldera/internal/planner"
 )
 
 // Entry is one model in the catalog.
 type Entry struct {
-	Name   string            `json:"name"`
-	URI    string            `json:"uri"`
-	Arch   planner.ModelArch `json:"arch"`
-	Source string            `json:"source,omitempty"` // e.g. "hf", "ms", "local"
+	ID         string            `json:"id" yaml:"id"`
+	Name       string            `json:"name" yaml:"name"`
+	ParamsB    float64           `json:"paramsB" yaml:"paramsB"`
+	Topology   string            `json:"topology" yaml:"topology"`   // Dense | MoE
+	Attention  string            `json:"attention" yaml:"attention"` // GQA | MHA | MLA
+	ContextLen int               `json:"contextLen" yaml:"contextLen"`
+	HiddenSize int               `json:"hiddenSize" yaml:"hiddenSize"`
+	Desc       string            `json:"desc" yaml:"desc"`
+	Deploy     DeployConfig      `json:"deploy" yaml:"deploy"`
+	Arch       planner.ModelArch `json:"arch" yaml:"arch"`
+}
+
+// DeployConfig is the fixed deployment profile for a catalog model.
+type DeployConfig struct {
+	Engine            string  `json:"engine" yaml:"engine"`
+	DType             string  `json:"dtype" yaml:"dtype"`
+	WeightPath        string  `json:"weightPath" yaml:"weightPath"`
+	GPUProduct        string  `json:"gpuProduct" yaml:"gpuProduct"`
+	GPUMemGiB         float64 `json:"gpuMemGiB" yaml:"gpuMemGiB"`
+	MaxContextLen     int     `json:"maxContextLen" yaml:"maxContextLen"`
+	TargetConcurrency int     `json:"targetConcurrency" yaml:"targetConcurrency"`
+}
+
+// Catalog is the loaded model catalog.
+type Catalog struct {
+	Models []Entry `json:"models" yaml:"models"`
+	byID   map[string]*Entry
+}
+
+// LoadFile reads a YAML catalog file.
+func LoadFile(path string) (*Catalog, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read catalog %s: %w", path, err)
+	}
+	return Load(raw)
+}
+
+// Load parses YAML catalog bytes.
+func Load(raw []byte) (*Catalog, error) {
+	var c Catalog
+	if err := yaml.Unmarshal(raw, &c); err != nil {
+		return nil, fmt.Errorf("parse catalog: %w", err)
+	}
+	c.byID = make(map[string]*Entry, len(c.Models))
+	for i := range c.Models {
+		m := &c.Models[i]
+		if m.ID == "" {
+			return nil, fmt.Errorf("model %q has empty id", m.Name)
+		}
+		c.byID[m.ID] = m
+	}
+	return &c, nil
+}
+
+// Get returns a model by id.
+func (c *Catalog) Get(id string) (*Entry, bool) {
+	e, ok := c.byID[id]
+	return e, ok
 }
 
 // hfConfig mirrors the fields of a HuggingFace config.json that drive memory.
-// Different model families name these differently; we read them all.
 type hfConfig struct {
 	NumHiddenLayers    int `json:"num_hidden_layers"`
 	NumLayers          int `json:"num_layers"`

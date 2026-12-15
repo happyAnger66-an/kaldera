@@ -1,8 +1,7 @@
-import { Alert, Button, Card, Col, Form, InputNumber, Radio, Row, Select, Steps, Table, Tag, Typography, message } from 'antd';
-import { useMemo, useState } from 'react';
+import { Alert, Button, Card, Col, Form, InputNumber, Row, Select, Steps, Table, Tag, Typography, message, Spin } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { estimate, type Estimate } from '../api';
-import { GPU_TYPES, MODELS } from '../catalog';
+import { estimate, fetchCatalog, type CatalogModel, type Estimate } from '../api';
 
 interface PlanRow {
   tp: number;
@@ -13,23 +12,41 @@ interface PlanRow {
 
 export default function DeployWizardPage() {
   const [params] = useSearchParams();
-  const initialModel = MODELS.find((m) => m.id === params.get('model')) ?? MODELS[0];
+  const modelId = params.get('model');
 
+  const [models, setModels] = useState<CatalogModel[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  const [modelId, setModelId] = useState(initialModel.id);
-  const [engine, setEngine] = useState('vLLM');
-  const [dtype, setDtype] = useState('bf16');
+  const [selectedId, setSelectedId] = useState(modelId || '');
   const [maxContextLen, setMaxContextLen] = useState(8192);
   const [concurrency, setConcurrency] = useState(16);
-  const [gpuIdx, setGpuIdx] = useState(0);
   const [tp, setTp] = useState(1);
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [evaluating, setEvaluating] = useState(false);
 
-  const model = useMemo(() => MODELS.find((m) => m.id === modelId)!, [modelId]);
-  const gpu = GPU_TYPES[gpuIdx];
+  useEffect(() => {
+    fetchCatalog()
+      .then((m) => {
+        setModels(m);
+        if (m.length && !selectedId) setSelectedId(m[0].id);
+        setLoading(false);
+      })
+      .catch((e) => { setErr(e.message); setLoading(false); });
+  }, []);
+
+  const model = useMemo(() => models.find((m) => m.id === selectedId), [models, selectedId]);
+
+  // When model changes, apply its fixed deploy profile
+  useEffect(() => {
+    if (model) {
+      setMaxContextLen(Math.min(model.deploy.maxContextLen, model.contextLen));
+      setConcurrency(model.deploy.targetConcurrency);
+    }
+  }, [model]);
 
   async function runEstimate() {
+    if (!model) return;
     setEvaluating(true);
     const candidates = [1, 2, 4, 8].map((n) => ({ tp: n, loading: true } as PlanRow));
     setPlans(candidates);
@@ -38,11 +55,11 @@ export default function DeployWizardPage() {
         try {
           const est = await estimate({
             arch: model.arch,
-            weightDType: dtype,
+            weightDType: model.deploy.dtype,
             maxContextLen,
             concurrency,
             tensorParallel: c.tp,
-            gpuMemGiB: gpu.memGiB,
+            gpuMemGiB: model.deploy.gpuMemGiB,
           });
           return { ...c, loading: false, est };
         } catch (e) {
@@ -54,71 +71,93 @@ export default function DeployWizardPage() {
     setEvaluating(false);
     const ok = results.find((r) => r.est?.fits);
     if (ok) setTp(ok.tp);
-    else message.warning('所有候选并行方案都放不下，请调整量化、上下文或卡型');
+    else message.warning('所有候选并行方案都放不下，请调整上下文或并发');
   }
 
-  const yamlPreview = useMemo(
-    () => `apiVersion: kaldera.io/v1alpha1
+  const yamlPreview = useMemo(() => {
+    if (!model) return '';
+    return `apiVersion: kaldera.io/v1alpha1
 kind: InferenceDeployment
 metadata:
   name: ${model.id}
+  namespace: default
 spec:
-  model: ${model.name}
-  engine: ${engine.toLowerCase()}
-  weightDType: ${dtype}
-  sla:
+  model:
+    name: ${model.name}
+    source:
+      uri: local://${model.deploy.weightPath}
+    dtype: ${model.deploy.dtype}
+  engine:
+    type: ${model.deploy.engine}
+  serving:
     maxContextLen: ${maxContextLen}
-    concurrency: ${concurrency}
-  layout:
-    tensorParallel: ${tp}
-    gpuType: ${gpu.name}
-  queue: infer-online   # 非抢占原则：仅从空闲/自然释放资源分配`,
-    [model, engine, dtype, maxContextLen, concurrency, tp, gpu],
-  );
+    targetConcurrency: ${concurrency}
+    mode: aggregated
+    replicas: { min: 1, max: 1 }
+  placement:
+    queue: default
+    acquireMode: direct
+    gpuProducts: ["${model.deploy.gpuProduct}"]
+  route:
+    enabled: true
+`;
+  }, [model, maxContextLen, concurrency]);
+
+  if (loading) return <Card><Spin size="large" /></Card>;
+  if (err) return <Alert type="error" showIcon message="模型库加载失败" description={err} />;
+  if (!model) return <Alert type="warning" showIcon message="未找到模型" />;
 
   return (
-    <Card title="部署向导">
+    <Card title={`部署 ${model.name}`}>
       <Steps
         current={step}
-        items={[{ title: '选模型与引擎' }, { title: '填 SLA' }, { title: '评估与确认' }]}
+        items={[{ title: '确认模型' }, { title: '填 SLA' }, { title: '评估与确认' }]}
         style={{ marginBottom: 24, maxWidth: 640 }}
       />
 
       {step === 0 && (
-        <Form layout="vertical" style={{ maxWidth: 560 }}>
-          <Form.Item label="模型">
-            <Select
-              value={modelId}
-              onChange={setModelId}
-              options={MODELS.map((m) => ({ value: m.id, label: `${m.name}（${m.paramsB}B）` }))}
-            />
-          </Form.Item>
-          <Form.Item label="推理引擎">
-            <Radio.Group value={engine} onChange={(e) => setEngine(e.target.value)}>
-              <Radio.Button value="vLLM">vLLM</Radio.Button>
-              <Radio.Button value="SGLang">SGLang</Radio.Button>
-            </Radio.Group>
-          </Form.Item>
-          <Form.Item label="权重量化">
-            <Select
-              value={dtype}
-              onChange={setDtype}
-              options={['bf16', 'fp8', 'int4'].map((d) => ({ value: d, label: d }))}
-            />
-          </Form.Item>
-        </Form>
+        <div style={{ maxWidth: 560 }}>
+          <Alert type="info" showIcon style={{ marginBottom: 20 }}
+            message="模型配置已固定"
+            description={
+              <div style={{ fontSize: 13 }}>
+                <p>引擎：{model.deploy.engine}</p>
+                <p>量化：{model.deploy.dtype}</p>
+                <p>权重路径：{model.deploy.weightPath}</p>
+                <p>目标卡型：{model.deploy.gpuProduct} ({model.deploy.gpuMemGiB}GB)</p>
+              </div>
+            }
+          />
+          <Form layout="vertical">
+            <Form.Item label="切换模型">
+              <Select
+                value={selectedId}
+                onChange={setSelectedId}
+                options={models.map((m) => ({ value: m.id, label: `${m.name}（${m.paramsB}B）` }))}
+              />
+            </Form.Item>
+          </Form>
+        </div>
       )}
 
       {step === 1 && (
         <Form layout="vertical" style={{ maxWidth: 560 }}>
-          <Form.Item label={`最大上下文长度：${maxContextLen}`}>
-            <InputNumber min={1024} max={131072} step={1024} value={maxContextLen} onChange={(v) => setMaxContextLen(v ?? 8192)} style={{ width: 200 }} />
+          <Alert type="info" showIcon style={{ marginBottom: 20 }}
+            message="只需调整服务等级目标（SLA），引擎和量化由模型卡片固定"
+          />
+          <Form.Item label={`最大上下文长度：${maxContextLen}（模型上限 ${model.contextLen}）`}>
+            <InputNumber
+              min={1024} max={model.contextLen} step={1024}
+              value={maxContextLen} onChange={(v) => setMaxContextLen(v ?? 8192)}
+              style={{ width: 200 }}
+            />
           </Form.Item>
           <Form.Item label={`目标并发：${concurrency}`}>
-            <InputNumber min={1} max={512} value={concurrency} onChange={(v) => setConcurrency(v ?? 16)} style={{ width: 200 }} />
-          </Form.Item>
-          <Form.Item label="GPU 卡型">
-            <Select value={gpuIdx} onChange={setGpuIdx} options={GPU_TYPES.map((g, i) => ({ value: i, label: g.name }))} />
+            <InputNumber
+              min={1} max={512}
+              value={concurrency} onChange={(v) => setConcurrency(v ?? 16)}
+              style={{ width: 200 }}
+            />
           </Form.Item>
         </Form>
       )}
@@ -130,7 +169,7 @@ spec:
             showIcon
             style={{ marginBottom: 16 }}
             message="评估由 kaldera-server /api/v1/estimate 实时计算"
-            description="非抢占原则下：fits=false 的方案只能等待空闲资源或调整配置，不会回收已启动训练的 GPU。"
+            description={`固定配置：${model.deploy.engine} · ${model.deploy.dtype} · ${model.deploy.gpuProduct} ${model.deploy.gpuMemGiB}GB`}
           />
           <Table<PlanRow>
             rowKey="tp"
@@ -139,11 +178,11 @@ spec:
             dataSource={plans}
             pagination={false}
             columns={[
-              { title: '方案', render: (_, r) => <span>tp{r.tp} · {gpu.name} × {r.tp} · 单机</span> },
+              { title: '方案', render: (_, r) => <span>TP{r.tp} · {model.deploy.gpuProduct} × {r.tp}</span> },
               {
                 title: '可行性',
                 render: (_, r) =>
-                  r.error ? <Tag color="red">评估失败</Tag> : r.est?.fits ? <Tag color="green">可部署</Tag> : <Tag color="orange">超出单卡容量</Tag>,
+                  r.error ? <Tag color="red">评估失败</Tag> : r.est?.fits ? <Tag color="green">可部署</Tag> : <Tag color="orange">超出容量</Tag>,
               },
               {
                 title: '显存分解（每卡 GiB）',
@@ -158,7 +197,7 @@ spec:
               {
                 title: '选择',
                 render: (_, r) => (
-                  <Radio checked={tp === r.tp} disabled={!r.est?.fits} onChange={() => setTp(r.tp)} />
+                  <input type="radio" checked={tp === r.tp} disabled={!r.est?.fits} onChange={() => setTp(r.tp)} />
                 ),
               },
             ]}
@@ -167,16 +206,18 @@ spec:
             <Col span={14}>
               <Card size="small" title="InferenceDeployment YAML 预览">
                 <Typography.Paragraph>
-                  <pre style={{ background: '#0f172a', color: '#e2e8f0', padding: 12, borderRadius: 8, fontSize: 12 }}>{yamlPreview}</pre>
+                  <pre style={{ background: 'var(--kd-panel)', color: 'var(--kd-text)', padding: 12, borderRadius: 8, fontSize: 12, overflow: 'auto' }}>{yamlPreview}</pre>
                 </Typography.Paragraph>
               </Card>
             </Col>
             <Col span={10}>
-              <Card size="small" title="确认">
-                <p>模型：{model.name}</p>
-                <p>方案：tp{tp} · {gpu.name}</p>
-                <Button type="primary" disabled title="kaldera-controller（M1）尚未实现，当前仅可预览">
-                  一键部署（待 M1 控制器接入）
+              <Card size="small" title="确认部署">
+                <p><strong>模型：</strong>{model.name}</p>
+                <p><strong>引擎：</strong>{model.deploy.engine} · {model.deploy.dtype}</p>
+                <p><strong>方案：</strong>TP{tp} · {model.deploy.gpuProduct}</p>
+                <p><strong>SLA：</strong>ctx={maxContextLen} · 并发={concurrency}</p>
+                <Button type="primary" disabled title="自动创建 CR 待接入">
+                  一键部署（待接入）
                 </Button>
               </Card>
             </Col>

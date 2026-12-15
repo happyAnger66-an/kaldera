@@ -1,8 +1,8 @@
-import { Button, Card, Col, Input, Row, Skeleton, Tag } from 'antd';
+import { Button, Card, Col, Input, Row, Skeleton, Tag, Alert } from 'antd';
 import { RocketOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MODELS } from '../catalog';
+import { fetchCatalog, CatalogModel } from '../api';
 
 const GRADIENTS = [
   'linear-gradient(135deg,#6366f1,#38bdf8)',
@@ -13,16 +13,25 @@ const GRADIENTS = [
 
 export default function CatalogPage() {
   const [kw, setKw] = useState('');
+  const [models, setModels] = useState<CatalogModel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
   const nav = useNavigate();
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 350);
-    return () => clearTimeout(t);
-  }, []);
-  const list = MODELS.filter((m) => m.name.toLowerCase().includes(kw.toLowerCase()));
 
-  const formatSize = (n: number) => (n >= 1e9 ? `${n / 1e9}B` : n >= 1e6 ? `${n / 1e6}M` : '');
-  const formatK = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
+  useEffect(() => {
+    fetchCatalog()
+      .then((m) => { setModels(m); setLoading(false); })
+      .catch((e) => { setErr(e.message); setLoading(false); });
+  }, []);
+
+  const list = models.filter((m) => m.name.toLowerCase().includes(kw.toLowerCase()));
+
+  const formatSize = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(0)}M` : `${n}`);
+  const formatK = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(0)}K` : `${n}`);
+
+  if (err) {
+    return <Alert type="error" showIcon message="模型库加载失败" description={err} />;
+  }
 
   return (
     <div>
@@ -41,10 +50,7 @@ export default function CatalogPage() {
             ))
           : list.map((m, i) => (
               <Col xs={24} sm={12} lg={8} key={m.id}>
-                <Card
-                  styles={{ body: { padding: 0 } }}
-                  style={{ overflow: 'hidden', height: '100%' }}
-                >
+                <Card styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden', height: '100%' }}>
                   <div style={{ height: 88, background: GRADIENTS[i % GRADIENTS.length], position: 'relative', display: 'flex', alignItems: 'flex-end', padding: '12px 16px' }}>
                     <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,transparent,rgba(2,6,23,0.4))' }} />
                     <div style={{ position: 'relative', zIndex: 1 }}>
@@ -62,9 +68,9 @@ export default function CatalogPage() {
                   <div style={{ padding: '14px 16px' }}>
                     <div style={{ marginBottom: 10, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       <Tag style={{ margin: 0 }}>{formatSize(m.arch.totalParams)}</Tag>
-                      {m.hiddenSize && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>d={formatSize(m.hiddenSize)}</Tag>}
-                      {m.arch.numLayers && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>{m.arch.numLayers}L</Tag>}
-                      {m.contextLen && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>ctx={formatK(m.contextLen)}</Tag>}
+                      {m.hiddenSize > 0 && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>d={formatSize(m.hiddenSize)}</Tag>}
+                      {m.arch.numLayers > 0 && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>{m.arch.numLayers}L</Tag>}
+                      {m.contextLen > 0 && <Tag style={{ margin: 0, color: 'var(--kd-dim)' }}>ctx={formatK(m.contextLen)}</Tag>}
                     </div>
                     <p style={{ color: 'var(--kd-dim)', minHeight: 44, fontSize: 13, margin: 0 }}>{m.desc}</p>
                     <Button

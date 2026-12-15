@@ -1,0 +1,99 @@
+# Kaldera 模型库配置
+# 每个模型固定权重路径、dtype、架构信息，用户部署时不感知这些细节
+models:
+  - id: qwen3-0.6b
+    name: Qwen/Qwen3-0.6B
+    paramsB: 0.6
+    topology: Dense      # Dense | MoE
+    attention: GQA       # GQA | MHA | MLA
+    contextLen: 32768
+    hiddenSize: 1024
+    desc: 小模型，适合联调与冒烟测试（5000pro 已实测）
+    # 部署固定配置（用户不可见）
+    deploy:
+      engine: vllm
+      dtype: bf16
+      weightPath: /data/kthena-lab/models/Qwen3-0.6B
+      gpuProduct: RTX-PRO-5000-72GB
+      gpuMemGiB: 72
+      maxContextLen: 8192
+      targetConcurrency: 8
+    # 用于显存估算的架构参数
+    arch:
+      numLayers: 28
+      hiddenSize: 1024
+      numAttentionHeads: 16
+      numKVHeads: 8
+      totalParams: 600000000
+
+  - id: qwen3-8b
+    name: Qwen/Qwen3-8B
+    paramsB: 8.2
+    topology: Dense
+    attention: GQA
+    contextLen: 32768
+    hiddenSize: 4096
+    desc: 单卡 72GB 可承载的内部 API 级模型
+    deploy:
+      engine: vllm
+      dtype: bf16
+      weightPath: /data/kthena-lab/models/Qwen3-8B
+      gpuProduct: RTX-PRO-5000-72GB
+      gpuMemGiB: 72
+      maxContextLen: 16384
+      targetConcurrency: 16
+    arch:
+      numLayers: 36
+      hiddenSize: 4096
+      numAttentionHeads: 32
+      numKVHeads: 8
+      totalParams: 8200000000
+
+  - id: qwen3-32b
+    name: Qwen/Qwen3-32B
+    paramsB: 32.8
+    topology: Dense
+    attention: GQA
+    contextLen: 32768
+    hiddenSize: 5120
+    desc: TP4 单机部署的典型蒸馏/打标模型
+    deploy:
+      engine: vllm
+      dtype: bf16
+      weightPath: /data/kthena-lab/models/Qwen3-32B
+      gpuProduct: RTX-PRO-5000-72GB
+      gpuMemGiB: 72
+      maxContextLen: 16384
+      targetConcurrency: 16
+    arch:
+      numLayers: 64
+      hiddenSize: 5120
+      numAttentionHeads: 64
+      numKVHeads: 8
+      headDim: 128
+      totalParams: 32800000000
+
+  - id: deepseek-v3
+    name: deepseek-ai/DeepSeek-V3
+    paramsB: 671
+    topology: MoE
+    attention: MLA
+    contextLen: 131072
+    hiddenSize: 7168
+    desc: MLA + MoE 架构旗舰模型，总参数量 671B，激活 37B
+    deploy:
+      engine: sglang
+      dtype: bf16
+      weightPath: /data/kthena-lab/models/DeepSeek-V3
+      gpuProduct: H800
+      gpuMemGiB: 80
+      maxContextLen: 65536
+      targetConcurrency: 32
+    arch:
+      numLayers: 61
+      hiddenSize: 7168
+      numAttentionHeads: 128
+      numKVHeads: 128
+      kvLoraRank: 512
+      qkRopeHeadDim: 64
+      totalParams: 671000000000
