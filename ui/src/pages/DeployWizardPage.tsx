@@ -47,6 +47,13 @@ export default function DeployWizardPage() {
     }
   }, [model]);
 
+  // Auto-run estimate when entering step 2
+  useEffect(() => {
+    if (step === 2 && model && plans.length === 0) {
+      void runEstimate();
+    }
+  }, [step, model]);
+
   async function runDeploy() {
     if (!model) return;
     setDeploying(true);
